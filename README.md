@@ -95,10 +95,10 @@ Ejemplo de hábito:
 Es una web estática (HTML + CSS + JS con módulos ES), sin paso de build. Con la API arrancada, en otra terminal:
 
 ```bash
-python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
+python3 scripts/serve_frontend.py
 ```
 
-Abre http://127.0.0.1:5500. La primera vez te pedirá la **URL de la API** (`http://127.0.0.1:8000`) y el **token** (`dev-token`). Se guardan solo en tu navegador, nunca en el repo.
+Es un servidor estático sin caché, para que al editar siempre veas la última versión del CSS y el JS. Abre http://127.0.0.1:5500. La primera vez te pedirá la **URL de la API** (`http://127.0.0.1:8000`) y el **token** (`dev-token`). Se guardan solo en tu navegador, nunca en el repo.
 
 ```text
 frontend/
