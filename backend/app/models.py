@@ -64,3 +64,15 @@ class Check(BaseModel):
     habit_id: str
     date: Date
     done: bool
+
+
+class HabitStats(BaseModel):
+    """Estadísticas de un hábito (respuesta de GET /habits/{id}/stats)."""
+
+    habit_id: str
+    streak_unit: Literal["days", "weeks"]
+    current_streak: int
+    best_streak: int
+    last_7_days_pct: float
+    last_30_days_pct: float
+    total_done: int
