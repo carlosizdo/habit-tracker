@@ -109,15 +109,16 @@ frontend/
     ├── api.js          # Cliente de la API (fetch + token)
     ├── config.js       # URL de la API y token (localStorage)
     ├── dates.js        # Fechas en hora local
+    ├── heatmap.js      # Heatmap estilo GitHub (semanas x días)
     ├── ui.js           # Utilidades: avisos, escapado de HTML, etiquetas
     └── views/
         ├── today.js       # Vista Hoy: marcar hábitos y navegar por días
         ├── habits.js      # Crear, editar, archivar y borrar
         ├── habit-form.js  # Diálogo del formulario de hábito
-        └── history.js     # Historial (pendiente)
+        └── history.js     # Historial: estadísticas y heatmap de 26 semanas
 ```
 
-> 🚧 En construcción: el historial, la PWA y el despliegue se documentarán en los próximos pasos.
+> 🚧 En construcción: la PWA y el despliegue se documentarán en los próximos pasos.
 
 ## Licencia
 
