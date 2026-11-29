@@ -32,9 +32,65 @@ pip install -r requirements-dev.txt
 pytest            # ejecuta los tests
 ```
 
+Arrancar la API (con el entorno virtual activado):
+
+```bash
+export API_TOKEN=dev-token        # cualquier valor en local
+uvicorn app.main:create_app --factory --reload
+```
+
+- API: http://127.0.0.1:8000
+- Documentación interactiva: http://127.0.0.1:8000/docs (pulsa **Authorize** y pega el token)
+
 Los datos se guardan en `backend/data/` (ignorado por git).
 
-> 🚧 En construcción: el servidor, el frontend y el despliegue se documentarán en los próximos pasos.
+#### Variables de entorno
+
+| Variable | Obligatoria | Por defecto | Para qué |
+|---|---|---|---|
+| `API_TOKEN` | Sí | — | Token secreto; el frontend lo envía como `Authorization: Bearer <token>` |
+| `DATA_DIR` | No | `data` | Carpeta donde se guardan los JSON |
+| `CORS_ORIGINS` | No | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend permitidos, separados por comas |
+| `APP_TIMEZONE` | No | `Europe/Madrid` | Zona horaria para saber qué día es "hoy" |
+
+## API
+
+Todas las rutas salvo `/health` necesitan el token.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/health` | Comprueba que la API está viva |
+| GET | `/habits?include_archived=false` | Lista los hábitos |
+| POST | `/habits` | Crea un hábito |
+| GET | `/habits/{id}` | Devuelve un hábito |
+| PATCH | `/habits/{id}` | Edita un hábito (solo los campos enviados) |
+| POST | `/habits/{id}/archive` | Archiva un hábito |
+| POST | `/habits/{id}/unarchive` | Desarchiva un hábito |
+| DELETE | `/habits/{id}` | Borra un hábito y sus checks |
+| GET | `/checks?start=&end=&habit_id=` | Lista checks (filtros opcionales) |
+| PUT | `/checks/{habit_id}/{YYYY-MM-DD}` | Marca o desmarca un día: `{"done": true}` |
+| GET | `/habits/{id}/stats?today=` | Rachas y porcentajes de un hábito |
+| GET | `/stats?today=` | Estadísticas de todos los hábitos activos |
+
+Ejemplo de hábito:
+
+```json
+{
+  "name": "Ir al gimnasio",
+  "emoji": "💪",
+  "color": "#3b82f6",
+  "frequency": { "type": "weekly", "times_per_week": 3 }
+}
+```
+
+### Cómo se calculan las estadísticas
+
+- **Hábitos diarios:** la racha son días seguidos cumplidos.
+- **Hábitos semanales (X días/semana):** la racha son semanas seguidas (lunes a domingo) con al menos X días marcados.
+- Si hoy (o esta semana) aún no está cumplido, la racha **no se rompe** hasta que termine el día (o la semana).
+- **% últimos 7 / 30 días:** días hechos frente a los esperados, sin contar días anteriores al inicio del hábito. Máximo 100 %.
+
+> 🚧 En construcción: el frontend y el despliegue se documentarán en los próximos pasos.
 
 ## Licencia
 
