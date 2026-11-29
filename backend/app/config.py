@@ -1,0 +1,44 @@
+"""Configuración leída de variables de entorno.
+
+- API_TOKEN (obligatoria): token secreto que el frontend envía en cada
+  petición como `Authorization: Bearer <token>`.
+- DATA_DIR: carpeta de los JSON (por defecto `data`).
+- CORS_ORIGINS: orígenes permitidos separados por comas (la URL de Netlify).
+- APP_TIMEZONE: zona horaria para saber qué día es "hoy" (por defecto
+  Europe/Madrid; el servidor de Fly.io funciona en UTC).
+"""
+
+import os
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+DEFAULT_CORS = "http://localhost:5500,http://127.0.0.1:5500"
+
+
+@dataclass(frozen=True)
+class Settings:
+    api_token: str
+    data_dir: Path = Path("data")
+    cors_origins: list[str] = field(default_factory=lambda: DEFAULT_CORS.split(","))
+    timezone: str = "Europe/Madrid"
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        token = os.environ.get("API_TOKEN", "").strip()
+        if not token:
+            raise RuntimeError(
+                "Falta la variable de entorno API_TOKEN. "
+                "En local: export API_TOKEN=un-token-cualquiera"
+            )
+        origins = os.environ.get("CORS_ORIGINS", DEFAULT_CORS)
+        return cls(
+            api_token=token,
+            data_dir=Path(os.environ.get("DATA_DIR", "data")),
+            cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
+            timezone=os.environ.get("APP_TIMEZONE", "Europe/Madrid"),
+        )
+
+    def today(self) -> date:
+        return datetime.now(ZoneInfo(self.timezone)).date()
