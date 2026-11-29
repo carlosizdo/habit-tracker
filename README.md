@@ -20,7 +20,21 @@ habit-tracker/
 └── frontend/       # Web estática (PWA)
 ```
 
-> 🚧 En construcción. Las instrucciones para arrancar el proyecto se irán completando en cada paso.
+## Desarrollo local
+
+### Backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest            # ejecuta los tests
+```
+
+Los datos se guardan en `backend/data/` (ignorado por git).
+
+> 🚧 En construcción: el servidor, el frontend y el despliegue se documentarán en los próximos pasos.
 
 ## Licencia
 
