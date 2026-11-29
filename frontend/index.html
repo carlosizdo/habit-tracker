@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+  <title>Hábitos</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1 id="view-title">Hoy</h1>
+    <button class="icon-btn" id="open-settings" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+    </button>
+  </header>
+
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <nav class="tab-bar" aria-label="Secciones">
+    <a href="#hoy" data-tab="hoy"><span aria-hidden="true">✅</span>Hoy</a>
+    <a href="#historial" data-tab="historial"><span aria-hidden="true">📅</span>Historial</a>
+    <a href="#habitos" data-tab="habitos"><span aria-hidden="true">📋</span>Hábitos</a>
+  </nav>
+
+  <!-- Crear / editar hábito -->
+  <dialog id="habit-dialog" aria-labelledby="habit-dialog-title">
+    <form id="habit-form" novalidate>
+      <h2 id="habit-dialog-title">Nuevo hábito</h2>
+
+      <label class="field">
+        <span>Nombre</span>
+        <input name="name" required maxlength="100" placeholder="Leer 20 minutos" autocomplete="off">
+      </label>
+
+      <fieldset class="field">
+        <legend>Emoji</legend>
+        <div class="emoji-row">
+          <input name="emoji" maxlength="8" placeholder="📚" autocomplete="off" aria-label="Emoji">
+          <div class="emoji-presets" id="emoji-presets"></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Color</legend>
+        <div class="swatches" id="color-swatches"></div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Frecuencia</legend>
+        <div class="segmented">
+          <label><input type="radio" name="freq" value="daily" checked><span>Cada día</span></label>
+          <label><input type="radio" name="freq" value="weekly"><span>X días/semana</span></label>
+        </div>
+        <label class="inline-field" id="times-field" hidden>
+          <select name="times_per_week">
+            <option>1</option><option>2</option><option selected>3</option>
+            <option>4</option><option>5</option><option>6</option>
+          </select>
+          <span>días por semana</span>
+        </label>
+      </fieldset>
+
+      <p class="form-error" id="habit-form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ajustes: URL de la API y token -->
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" novalidate>
+      <h2 id="settings-title">Conexión</h2>
+      <p class="muted small">Se guarda solo en este dispositivo.</p>
+
+      <label class="field">
+        <span>URL de la API</span>
+        <input name="apiUrl" type="url" required placeholder="https://habit-tracker-api.fly.dev" autocomplete="off" inputmode="url">
+      </label>
+
+      <label class="field">
+        <span>Token</span>
+        <input name="token" type="password" required autocomplete="off">
+      </label>
+
+      <p class="form-error" id="settings-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Guardar y probar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-area" id="toasts" aria-live="assertive"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
