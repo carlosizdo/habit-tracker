@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Datos locales (los JSON con tus hábitos)
+backend/data/*.json
+
+# Secretos
+.env
+.env.*
+
+# Sistema / editores
+.DS_Store
+.vscode/
+.idea/
+
+# Netlify / Fly
+.netlify/
