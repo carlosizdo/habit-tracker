@@ -90,7 +90,34 @@ Ejemplo de hábito:
 - Si hoy (o esta semana) aún no está cumplido, la racha **no se rompe** hasta que termine el día (o la semana).
 - **% últimos 7 / 30 días:** días hechos frente a los esperados, sin contar días anteriores al inicio del hábito. Máximo 100 %.
 
-> 🚧 En construcción: el frontend y el despliegue se documentarán en los próximos pasos.
+### Frontend
+
+Es una web estática (HTML + CSS + JS con módulos ES), sin paso de build. Con la API arrancada, en otra terminal:
+
+```bash
+python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
+```
+
+Abre http://127.0.0.1:5500. La primera vez te pedirá la **URL de la API** (`http://127.0.0.1:8000`) y el **token** (`dev-token`). Se guardan solo en tu navegador, nunca en el repo.
+
+```text
+frontend/
+├── index.html          # Estructura, pestañas y diálogos
+├── css/styles.css      # Estilos mobile-first, modo claro/oscuro
+└── js/
+    ├── app.js          # Navegación por pestañas y ajustes
+    ├── api.js          # Cliente de la API (fetch + token)
+    ├── config.js       # URL de la API y token (localStorage)
+    ├── dates.js        # Fechas en hora local
+    ├── ui.js           # Utilidades: avisos, escapado de HTML, etiquetas
+    └── views/
+        ├── today.js       # Vista Hoy: marcar hábitos y navegar por días
+        ├── habits.js      # Crear, editar, archivar y borrar
+        ├── habit-form.js  # Diálogo del formulario de hábito
+        └── history.js     # Historial (pendiente)
+```
+
+> 🚧 En construcción: el historial, la PWA y el despliegue se documentarán en los próximos pasos.
 
 ## Licencia
 
