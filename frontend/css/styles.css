@@ -34,6 +34,9 @@
 
 * { box-sizing: border-box; }
 
+/* Que el atributo hidden gane siempre a display: block/flex de las clases */
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {

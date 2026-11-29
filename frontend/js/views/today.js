@@ -41,9 +41,13 @@ export async function render(container, ctx) {
 
   async function fetchData() {
     const day = dates.toISO(selected);
+    // Toda la semana del día seleccionado (lunes a domingo), sin pasar de hoy
+    const monday = dates.weekStart(selected);
+    const sunday = dates.addDays(monday, 6);
+    const weekEnd = sunday < dates.today() ? sunday : dates.today();
     const [habits, checks, stats] = await Promise.all([
       api.listHabits(),
-      api.listChecks({ start: dates.toISO(dates.weekStart(selected)), end: day }),
+      api.listChecks({ start: dates.toISO(monday), end: dates.toISO(weekEnd) }),
       api.allStats(dates.toISO(dates.today())),
     ]);
     return { day, habits, checks, stats };
