@@ -7,9 +7,9 @@ const KEY = 'habit-tracker:config';
 
 const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 
-// URL por defecto: en local, el uvicorn de desarrollo.
-// Tras desplegar en Fly.io, pon aquí la URL de producción.
-export const DEFAULT_API_URL = IS_LOCAL ? 'http://127.0.0.1:8000' : '';
+// URL por defecto: en local, el uvicorn de desarrollo; publicada, la API de Render.
+const PRODUCTION_API_URL = 'https://habit-tracker-api-tn2e.onrender.com';
+export const DEFAULT_API_URL = IS_LOCAL ? 'http://127.0.0.1:8000' : PRODUCTION_API_URL;
 
 export function getConfig() {
   let saved = {};

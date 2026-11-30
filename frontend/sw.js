@@ -7,7 +7,7 @@
 //
 // Si cambias la lista SHELL, sube VERSION para que se borre la caché vieja.
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `habitos-${VERSION}`;
 
 const SHELL = [
