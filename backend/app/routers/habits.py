@@ -7,18 +7,18 @@ from ..config import Settings
 from ..deps import get_habit_or_404, get_settings, get_store, resolve_today
 from ..models import Habit, HabitCreate, HabitStats, HabitUpdate
 from ..stats import compute_stats
-from ..storage import JsonStore
+from ..storage import Store
 
 router = APIRouter(tags=["habits"])
 
 
 @router.get("/habits", response_model=list[Habit])
-def list_habits(include_archived: bool = False, store: JsonStore = Depends(get_store)):
+def list_habits(include_archived: bool = False, store: Store = Depends(get_store)):
     return store.list_habits(include_archived=include_archived)
 
 
 @router.post("/habits", response_model=Habit, status_code=status.HTTP_201_CREATED)
-def create_habit(body: HabitCreate, store: JsonStore = Depends(get_store)):
+def create_habit(body: HabitCreate, store: Store = Depends(get_store)):
     return store.save_habit(Habit(**body.model_dump()))
 
 
@@ -31,7 +31,7 @@ def get_habit(habit: Habit = Depends(get_habit_or_404)):
 def update_habit(
     body: HabitUpdate,
     habit: Habit = Depends(get_habit_or_404),
-    store: JsonStore = Depends(get_store),
+    store: Store = Depends(get_store),
 ):
     # exclude_unset: solo los campos que vienen en el JSON (permite poner emoji a null)
     changes = body.model_dump(exclude_unset=True)
@@ -43,17 +43,17 @@ def update_habit(
 
 
 @router.post("/habits/{habit_id}/archive", response_model=Habit)
-def archive_habit(habit: Habit = Depends(get_habit_or_404), store: JsonStore = Depends(get_store)):
+def archive_habit(habit: Habit = Depends(get_habit_or_404), store: Store = Depends(get_store)):
     return store.save_habit(habit.model_copy(update={"archived": True}))
 
 
 @router.post("/habits/{habit_id}/unarchive", response_model=Habit)
-def unarchive_habit(habit: Habit = Depends(get_habit_or_404), store: JsonStore = Depends(get_store)):
+def unarchive_habit(habit: Habit = Depends(get_habit_or_404), store: Store = Depends(get_store)):
     return store.save_habit(habit.model_copy(update={"archived": False}))
 
 
 @router.delete("/habits/{habit_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_habit(habit: Habit = Depends(get_habit_or_404), store: JsonStore = Depends(get_store)):
+def delete_habit(habit: Habit = Depends(get_habit_or_404), store: Store = Depends(get_store)):
     store.delete_habit(habit.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -62,7 +62,7 @@ def delete_habit(habit: Habit = Depends(get_habit_or_404), store: JsonStore = De
 def habit_stats(
     today: date | None = None,
     habit: Habit = Depends(get_habit_or_404),
-    store: JsonStore = Depends(get_store),
+    store: Store = Depends(get_store),
     settings: Settings = Depends(get_settings),
 ):
     checks = store.list_checks(habit_id=habit.id)
@@ -72,7 +72,7 @@ def habit_stats(
 @router.get("/stats", response_model=list[HabitStats])
 def all_stats(
     today: date | None = None,
-    store: JsonStore = Depends(get_store),
+    store: Store = Depends(get_store),
     settings: Settings = Depends(get_settings),
 ):
     """Estadísticas de todos los hábitos activos en una sola llamada."""

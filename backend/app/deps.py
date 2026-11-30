@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import Settings
 from .models import Habit
-from .storage import JsonStore
+from .storage import Store
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -17,7 +17,7 @@ def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def get_store(request: Request) -> JsonStore:
+def get_store(request: Request) -> Store:
     return request.app.state.store
 
 
@@ -41,7 +41,7 @@ def resolve_today(today: date | None, settings: Settings) -> date:
     return today or settings.today()
 
 
-def get_habit_or_404(habit_id: str, store: JsonStore = Depends(get_store)) -> Habit:
+def get_habit_or_404(habit_id: str, store: Store = Depends(get_store)) -> Habit:
     habit = store.get_habit(habit_id)
     if habit is None:
         raise HTTPException(status_code=404, detail="Hábito no encontrado")

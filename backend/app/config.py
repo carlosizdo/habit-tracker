@@ -2,6 +2,8 @@
 
 - API_TOKEN (obligatoria): token secreto que el frontend envía en cada
   petición como `Authorization: Bearer <token>`.
+- DATABASE_URL: conexión a Postgres (producción, Neon). Si no está, se usan
+  ficheros JSON en DATA_DIR.
 - DATA_DIR: carpeta de los JSON (por defecto `data`).
 - CORS_ORIGINS: orígenes permitidos separados por comas (la URL de Netlify).
 - APP_TIMEZONE: zona horaria para saber qué día es "hoy" (por defecto
@@ -23,6 +25,7 @@ class Settings:
     data_dir: Path = Path("data")
     cors_origins: list[str] = field(default_factory=lambda: DEFAULT_CORS.split(","))
     timezone: str = "Europe/Madrid"
+    database_url: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -38,6 +41,7 @@ class Settings:
             data_dir=Path(os.environ.get("DATA_DIR", "data")),
             cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
             timezone=os.environ.get("APP_TIMEZONE", "Europe/Madrid"),
+            database_url=os.environ.get("DATABASE_URL", "").strip() or None,
         )
 
     def today(self) -> date:

@@ -1,11 +1,13 @@
 """Punto de entrada de la API.
 
 Se usa una *factory* (create_app) en vez de un `app` global para que los
-tests puedan crear una app con su propia configuración y carpeta de datos.
+tests puedan crear una app con su propia configuración y almacenamiento.
 
 Arrancar en local:
     uvicorn app.main:create_app --factory --reload
 """
+
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,15 +15,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import Settings
 from .deps import require_token
 from .routers import checks, habits
-from .storage import JsonStore
+from .storage import Store, make_store
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, store: Store | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
+    store = store or make_store(settings.database_url, settings.data_dir)
 
-    app = FastAPI(title="Habit Tracker API", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        store.close()  # cierra el pool de conexiones al parar el servidor
+
+    app = FastAPI(title="Habit Tracker API", version="0.2.0", lifespan=lifespan)
     app.state.settings = settings
-    app.state.store = JsonStore(settings.data_dir)
+    app.state.store = store
 
     app.add_middleware(
         CORSMiddleware,
@@ -30,9 +38,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
 
-    @app.get("/health", tags=["meta"])
+    @app.api_route("/health", methods=["GET", "HEAD"], tags=["meta"])
     def health():
-        """Sin token: lo usa Fly.io para saber si la app está viva."""
+        """Sin token: lo usa Render para saber si la app está viva."""
         return {"status": "ok"}
 
     protected = [Depends(require_token)]

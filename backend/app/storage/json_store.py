@@ -22,10 +22,11 @@ import threading
 from datetime import date
 from pathlib import Path
 
-from .models import Check, Habit
+from ..models import Check, Habit
+from .base import Store
 
 
-class JsonStore:
+class JsonStore(Store):
     def __init__(self, data_dir: Path | str):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)

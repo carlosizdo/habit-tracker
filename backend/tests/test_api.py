@@ -11,8 +11,9 @@ TODAY = "2026-11-25"
 
 
 @pytest.fixture
-def client(tmp_path):
-    app = create_app(Settings(api_token=TOKEN, data_dir=tmp_path))
+def client(tmp_path, store):
+    # `store` viene de conftest.py: los tests de la API corren con JSON y con Postgres
+    app = create_app(Settings(api_token=TOKEN, data_dir=tmp_path), store=store)
     with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
         yield c
 

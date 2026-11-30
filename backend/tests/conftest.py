@@ -1,0 +1,36 @@
+"""Fixtures compartidas.
+
+El fixture `store` hace que cada test que lo use se ejecute dos veces:
+con JsonStore y con PostgresStore. Así se comprueba que las dos
+implementaciones se comportan igual.
+
+Los tests de Postgres se saltan si no hay TEST_DATABASE_URL, por ejemplo:
+    TEST_DATABASE_URL=postgresql://localhost:5432/habits_test pytest
+¡Ojo! Esa base de datos se vacía en cada test: no uses la de producción.
+"""
+
+import os
+
+import pytest
+
+from app.storage import JsonStore
+
+PG_URL = os.environ.get("TEST_DATABASE_URL")
+
+
+@pytest.fixture(params=["json", "postgres"])
+def store(request, tmp_path):
+    if request.param == "json":
+        yield JsonStore(tmp_path)
+        return
+
+    if not PG_URL:
+        pytest.skip("TEST_DATABASE_URL no definida")
+
+    from app.storage.postgres_store import PostgresStore
+
+    pg = PostgresStore(PG_URL)
+    with pg.pool.connection() as conn:
+        conn.execute("TRUNCATE habits, checks")
+    yield pg
+    pg.close()
