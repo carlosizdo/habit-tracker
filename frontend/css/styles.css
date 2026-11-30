@@ -465,3 +465,16 @@ input:not([type=radio], [type=checkbox]), select {
 .cell.done { background: var(--habit-color); }
 .cell.today { outline: 1.5px solid var(--text); outline-offset: -1.5px; }
 .cell.future { visibility: hidden; }
+
+/* ---------- instalar (en Ajustes) ---------- */
+
+.install {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.install h3 { margin: 0; font-size: 0.95rem; }
+.install p { margin: 0; }

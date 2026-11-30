@@ -1,6 +1,6 @@
 # Habit Tracker
 
-Tracker de hábitos sencillo: marca lo que hiciste hoy y sigue tu progreso día a día. Pensado para usarse desde el móvil.
+Tracker de hábitos sencillo: marca lo que hiciste hoy y sigue tu progreso día a día. Pensado para usarse desde el móvil: se instala en la pantalla de inicio como una app (PWA).
 
 ## Arquitectura
 
@@ -10,7 +10,7 @@ Todo funciona con planes gratuitos:
 Móvil / navegador ──► Frontend (Netlify) ──► API FastAPI (Render) ──► Postgres (Neon)
 ```
 
-- **Frontend:** HTML + CSS + JavaScript sin framework.
+- **Frontend:** HTML + CSS + JavaScript sin framework, instalable como PWA.
 - **Backend:** Python + FastAPI.
 - **Datos:** Postgres en producción. En local y en los tests, ficheros JSON (no hace falta instalar nada).
 
@@ -34,7 +34,9 @@ habit-tracker/
 │   │       └── postgres_store.py  # Postgres (producción)
 │   └── tests/
 ├── frontend/                # Web estática (ver más abajo)
-├── scripts/serve_frontend.py  # Servidor local sin caché
+├── scripts/
+│   ├── serve_frontend.py    # Servidor local sin caché
+│   └── make_icons.py        # Genera los iconos de la PWA
 ├── render.yaml              # Despliegue de la API en Render
 └── netlify.toml             # Despliegue del frontend en Netlify
 ```
@@ -97,6 +99,9 @@ Es un servidor estático sin caché, para que al editar siempre veas la última 
 ```text
 frontend/
 ├── index.html          # Estructura, pestañas y diálogos
+├── manifest.webmanifest  # PWA: nombre, iconos, colores
+├── sw.js               # Service worker: caché para abrir sin conexión
+├── icons/              # Iconos PNG (generados con scripts/make_icons.py)
 ├── css/styles.css      # Estilos mobile-first, modo claro/oscuro
 └── js/
     ├── app.js          # Navegación por pestañas y ajustes
@@ -104,12 +109,26 @@ frontend/
     ├── config.js       # URL de la API y token (localStorage)
     ├── dates.js        # Fechas en hora local
     ├── heatmap.js      # Heatmap estilo GitHub (semanas x días)
+    ├── install.js      # Registro del service worker y botón "Instalar app"
     ├── ui.js           # Utilidades: avisos, escapado de HTML, etiquetas
     └── views/
         ├── today.js       # Vista Hoy: marcar hábitos y navegar por días
         ├── habits.js      # Crear, editar, archivar y borrar
         ├── habit-form.js  # Diálogo del formulario de hábito
         └── history.js     # Historial: estadísticas y heatmap de 26 semanas
+```
+
+### PWA (instalar en el móvil)
+
+- **Android (Chrome):** abre la web, ve a ⚙️ Ajustes y pulsa **📲 Instalar app** (o menú ⋮ → *Instalar app*).
+- **iPhone (Safari):** botón **Compartir** → **Añadir a pantalla de inicio**.
+
+El service worker usa *network first*: con conexión siempre carga la última versión; sin conexión abre la copia guardada. Si añades ficheros nuevos al frontend, inclúyelos en `SHELL` dentro de `sw.js` y sube `VERSION`.
+
+Los iconos se generan sin dependencias con:
+
+```bash
+python3 scripts/make_icons.py
 ```
 
 ## API

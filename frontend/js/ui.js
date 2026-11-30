@@ -7,14 +7,14 @@ export function escapeHtml(s) {
   })[c]);
 }
 
-export function toast(message, type = 'info') {
+export function toast(message, type = 'info', duration = 2600) {
   const area = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = `toast ${type}`;
   el.textContent = message;
   area.append(el);
-  setTimeout(() => el.classList.add('hide'), 2600);
-  setTimeout(() => el.remove(), 3000);
+  setTimeout(() => el.classList.add('hide'), duration);
+  setTimeout(() => el.remove(), duration + 400);
 }
 
 export function frequencyLabel(habit) {

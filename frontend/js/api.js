@@ -1,6 +1,12 @@
 // Cliente de la API. Todas las llamadas al backend pasan por aquí.
 
 import { getConfig } from './config.js';
+import { toast } from './ui.js';
+
+// El plan gratuito de Render duerme la API tras 15 min sin uso. Si una
+// petición tarda, avisamos (una sola vez) de que el servidor está despertando.
+const SLOW_MS = 4000;
+let wakeNoticeShown = false;
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -25,6 +31,12 @@ async function request(method, path, body) {
   const headers = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
+  const slowTimer = setTimeout(() => {
+    if (wakeNoticeShown) return;
+    wakeNoticeShown = true;
+    toast('Despertando el servidor… la primera carga puede tardar hasta un minuto', 'info', 8000);
+  }, SLOW_MS);
+
   let res;
   try {
     res = await fetch(apiUrl.replace(/\/+$/, '') + path, {
@@ -33,7 +45,9 @@ async function request(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'No se pudo conectar con la API');
+    throw new ApiError(0, navigator.onLine ? 'No se pudo conectar con la API' : 'Sin conexión a internet');
+  } finally {
+    clearTimeout(slowTimer);
   }
 
   if (res.status === 204) return null;

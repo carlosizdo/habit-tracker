@@ -6,7 +6,16 @@
   <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
   <title>Hábitos</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✅</text></svg>">
+  <meta name="description" content="Marca lo que hiciste hoy y sigue tu progreso día a día.">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hábitos">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -94,6 +103,15 @@
         <button type="button" class="btn" data-close>Cancelar</button>
         <button type="submit" class="btn primary">Guardar y probar</button>
       </div>
+
+      <section class="install" id="install-section" hidden>
+        <h3>Instalar en el móvil</h3>
+        <button type="button" class="btn" id="install-btn" hidden>📲 Instalar app</button>
+        <p class="muted small" id="ios-install-hint" hidden>
+          En iPhone: abre esta página en Safari, pulsa <strong>Compartir</strong> y luego
+          <strong>«Añadir a pantalla de inicio»</strong>.
+        </p>
+      </section>
     </form>
   </dialog>
 

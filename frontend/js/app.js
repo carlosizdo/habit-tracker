@@ -3,6 +3,7 @@
 
 import { api } from './api.js';
 import { getConfig, isConfigured, saveConfig } from './config.js';
+import { setupInstall } from './install.js';
 import { toast } from './ui.js';
 import * as habitsView from './views/habits.js';
 import * as historyView from './views/history.js';
@@ -97,6 +98,7 @@ document.getElementById('open-settings').addEventListener('click', openSettings)
 
 // ---------- arranque ----------
 
+setupInstall();
 window.addEventListener('hashchange', render);
 render();
 if (!isConfigured()) openSettings();
