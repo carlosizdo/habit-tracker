@@ -1,0 +1,22 @@
+# Blueprint de Render: define la API como servicio web gratuito.
+# En Render: New > Blueprint > elige este repo. Te pedirá los valores
+# marcados con sync: false (son secretos y no van en el repo).
+services:
+  - type: web
+    name: habit-tracker-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: API_TOKEN          # token secreto que pegarás en la app
+        sync: false
+      - key: DATABASE_URL       # cadena de conexión de Neon
+        sync: false
+      - key: CORS_ORIGINS       # URL de tu web en Netlify
+        sync: false
+      - key: APP_TIMEZONE
+        value: Europe/Madrid
