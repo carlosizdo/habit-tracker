@@ -6,6 +6,7 @@ services:
     name: habit-tracker-api
     runtime: python
     plan: free
+    region: frankfurt         # cerca de España y de la base de datos de Neon
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT

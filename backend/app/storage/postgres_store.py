@@ -58,12 +58,14 @@ def _row_to_habit(row: dict) -> Habit:
 
 class PostgresStore(Store):
     def __init__(self, database_url: str, min_size: int = 1, max_size: int = 5):
-        # Neon cierra conexiones inactivas: check_connection las valida antes de usarlas
+        # Neon cierra conexiones inactivas: check_connection las valida antes de usarlas.
+        # prepare_threshold=None desactiva los "prepared statements" de psycopg, que
+        # fallan si la URL de Neon pasa por su pooler (PgBouncer, "-pooler" en el host).
         self.pool = ConnectionPool(
             database_url,
             min_size=min_size,
             max_size=max_size,
-            kwargs={"row_factory": dict_row},
+            kwargs={"row_factory": dict_row, "prepare_threshold": None},
             check=ConnectionPool.check_connection,
             open=True,
         )
