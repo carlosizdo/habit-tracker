@@ -19,6 +19,18 @@ from zoneinfo import ZoneInfo
 DEFAULT_CORS = "http://localhost:5500,http://127.0.0.1:5500"
 
 
+def normalize_origin(origin: str) -> str:
+    """El navegador envía el origen como `https://dominio` (sin barra final).
+
+    Aceptamos también `dominio` a secas o con `/` al final, que es fácil
+    escribir así en el panel de Render.
+    """
+    origin = origin.strip().rstrip("/")
+    if "://" not in origin:
+        origin = f"https://{origin}"
+    return origin
+
+
 @dataclass(frozen=True)
 class Settings:
     api_token: str
@@ -39,7 +51,7 @@ class Settings:
         return cls(
             api_token=token,
             data_dir=Path(os.environ.get("DATA_DIR", "data")),
-            cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
+            cors_origins=[normalize_origin(o) for o in origins.split(",") if o.strip()],
             timezone=os.environ.get("APP_TIMEZONE", "Europe/Madrid"),
             database_url=os.environ.get("DATABASE_URL", "").strip() or None,
         )

@@ -148,3 +148,30 @@ def test_all_stats_skips_archived(client, habit):
 def test_today_defaults_to_configured_timezone(tmp_path):
     settings = Settings(api_token=TOKEN, data_dir=tmp_path, timezone="Europe/Madrid")
     assert isinstance(settings.today(), date)
+
+
+# ---------- CORS ----------
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["habits.example.app", "https://habits.example.app/", " https://habits.example.app "],
+)
+def test_cors_origin_is_normalized(monkeypatch, raw):
+    monkeypatch.setenv("API_TOKEN", TOKEN)
+    monkeypatch.setenv("CORS_ORIGINS", f"{raw},http://localhost:5500")
+    assert Settings.from_env().cors_origins == ["https://habits.example.app", "http://localhost:5500"]
+
+
+def test_cors_preflight_allows_frontend(tmp_path):
+    settings = Settings(api_token=TOKEN, data_dir=tmp_path, cors_origins=["https://habits.example.app"])
+    r = TestClient(create_app(settings)).options(
+        "/habits",
+        headers={
+            "Origin": "https://habits.example.app",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "https://habits.example.app"
