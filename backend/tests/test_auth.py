@@ -207,3 +207,10 @@ def test_old_demo_users_are_deleted_when_a_new_demo_starts(tmp_path, store):
         old = c.post("/auth/demo").json()["user"]["id"]
         c.post("/auth/demo")  # con demo_hours=0, la anterior ya ha caducado
         assert store.get_user(old) is None
+
+
+def test_demo_weekly_habit_has_a_streak(client):
+    auth = bearer(client.post("/auth/demo"))
+    stats = client.get("/stats", headers=auth).json()
+    weekly = [s for s in stats if s["streak_unit"] == "weeks"]
+    assert weekly and weekly[0]["current_streak"] >= 3

@@ -49,8 +49,9 @@ def seed_demo_data(store: Store, user_id: str, today: date) -> None:
         while day < today:
             days_left = (today - day).days
             if frequency.type == "weekly":
-                # Lunes, miércoles y viernes, con alguna falta
-                done = day.weekday() in (0, 2, 4) and rng.random() < 0.85
+                # Lunes, miércoles y viernes; las 3 últimas semanas sin fallos (racha visible)
+                streak_zone = days_left <= 21 + today.weekday()
+                done = day.weekday() in (0, 2, 4) and (streak_zone or rng.random() < 0.7)
             elif days_left <= final_streak:
                 done = True  # los últimos días seguidos: racha actual visible
             elif days_left == final_streak + 1:
