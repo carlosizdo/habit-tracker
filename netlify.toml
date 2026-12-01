@@ -2,6 +2,11 @@
 [build]
   publish = "frontend"
   command = ""
+  # Solo publica si cambia la web: cada publicación gasta créditos del plan
+  # gratuito, y los cambios en backend/, docs o tests no la afectan.
+  # Netlify salta el despliegue cuando este comando termina con código 0
+  # (git diff --quiet = "no hay cambios en esas rutas").
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- frontend/ netlify.toml"
 
 [[headers]]
   for = "/*"
