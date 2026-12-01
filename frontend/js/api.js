@@ -1,6 +1,6 @@
 // Cliente de la API. Todas las llamadas al backend pasan por aquí.
 
-import { getConfig } from './config.js';
+import { clearSession, getApiUrl, getSession } from './config.js';
 import { toast } from './ui.js';
 
 // El plan gratuito de Render duerme la API tras 15 min sin uso. Si una
@@ -22,13 +22,20 @@ function formatDetail(detail) {
   return '';
 }
 
-async function request(method, path, body) {
-  const { apiUrl, token } = getConfig();
-  if (!apiUrl || !token) {
-    throw new ApiError(0, 'Configura la URL de la API y el token en Ajustes');
+/**
+ * @param {object} [opts]
+ * @param {boolean} [opts.auth=true] false en login/registro/demo (aún no hay sesión)
+ */
+async function request(method, path, body, { auth = true } = {}) {
+  const headers = {};
+  if (auth) {
+    const session = getSession();
+    if (!session) {
+      window.dispatchEvent(new CustomEvent('auth:expired'));
+      throw new ApiError(401, 'Inicia sesión para continuar');
+    }
+    headers.Authorization = `Bearer ${session.token}`;
   }
-
-  const headers = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const slowTimer = setTimeout(() => {
@@ -39,7 +46,7 @@ async function request(method, path, body) {
 
   let res;
   try {
-    res = await fetch(apiUrl.replace(/\/+$/, '') + path, {
+    res = await fetch(getApiUrl().replace(/\/+$/, '') + path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -54,9 +61,13 @@ async function request(method, path, body) {
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
-    const message =
-      res.status === 401 ? 'Token inválido: revísalo en Ajustes' : formatDetail(data?.detail) || `Error ${res.status}`;
-    throw new ApiError(res.status, message);
+    if (res.status === 401 && auth) {
+      // Sesión caducada o inválida: volvemos a la pantalla de entrada
+      clearSession();
+      window.dispatchEvent(new CustomEvent('auth:expired'));
+      throw new ApiError(401, 'Tu sesión ha caducado. Vuelve a entrar.');
+    }
+    throw new ApiError(res.status, formatDetail(data?.detail) || `Error ${res.status}`);
   }
   return data;
 }
@@ -73,6 +84,10 @@ function query(params) {
 }
 
 export const api = {
+  register: (email, password) => request('POST', '/auth/register', { email, password }, { auth: false }),
+  login: (email, password) => request('POST', '/auth/login', { email, password }, { auth: false }),
+  demo: () => request('POST', '/auth/demo', undefined, { auth: false }),
+
   listHabits: (includeArchived = false) => request('GET', `/habits${query({ include_archived: includeArchived })}`),
   createHabit: (habit) => request('POST', '/habits', habit),
   updateHabit: (habitId, changes) => request('PATCH', `/habits/${id(habitId)}`, changes),

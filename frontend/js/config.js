@@ -1,7 +1,8 @@
-// Configuración de la conexión con la API.
+// Configuración de la conexión y sesión del usuario.
 //
-// La URL y el token se guardan en localStorage del dispositivo (nunca en el
-// repo, que es público). La primera vez que abras la app te los pedirá.
+// Se guarda en localStorage de este dispositivo:
+// - apiUrl: a qué API hablar (por defecto la de producción, o la local en desarrollo).
+// - session: el token de acceso (JWT), cuándo caduca y el usuario (email, si es demo).
 
 const KEY = 'habit-tracker:config';
 
@@ -11,28 +12,54 @@ const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const PRODUCTION_API_URL = 'https://habit-tracker-api-tn2e.onrender.com';
 export const DEFAULT_API_URL = IS_LOCAL ? 'http://127.0.0.1:8000' : PRODUCTION_API_URL;
 
-export function getConfig() {
-  let saved = {};
+function load() {
   try {
-    saved = JSON.parse(localStorage.getItem(KEY)) || {};
+    return JSON.parse(localStorage.getItem(KEY)) || {};
   } catch {
     // localStorage bloqueado o JSON corrupto: seguimos con valores por defecto
+    return {};
   }
-  return {
-    apiUrl: saved.apiUrl || DEFAULT_API_URL,
-    token: saved.token || '',
-  };
 }
 
-export function saveConfig({ apiUrl, token }) {
+function store(data) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ apiUrl, token }));
+    localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
-    // Sin almacenamiento (modo privado): la config dura solo esta sesión
+    // Sin almacenamiento (modo privado): la sesión dura solo mientras la pestaña esté abierta
   }
 }
 
-export function isConfigured() {
-  const { apiUrl, token } = getConfig();
-  return Boolean(apiUrl && token);
+// Copia en memoria por si localStorage no funciona
+let memory = load();
+
+export function getApiUrl() {
+  return memory.apiUrl || DEFAULT_API_URL;
+}
+
+export function setApiUrl(apiUrl) {
+  memory = { ...memory, apiUrl: apiUrl || undefined };
+  store(memory);
+}
+
+/** Sesión activa o null si no hay o ha caducado. */
+export function getSession() {
+  const session = memory.session;
+  if (!session?.token) return null;
+  if (session.expiresAt && new Date(session.expiresAt) <= new Date()) return null;
+  return session;
+}
+
+/** Guarda la respuesta de /auth/login, /auth/register o /auth/demo. */
+export function saveSession({ access_token, expires_at, user }) {
+  memory = {
+    ...memory,
+    session: { token: access_token, expiresAt: expires_at, email: user.email, isDemo: user.is_demo },
+  };
+  store(memory);
+}
+
+export function clearSession() {
+  const { session, ...rest } = memory;
+  memory = rest;
+  store(memory);
 }

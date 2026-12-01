@@ -1,8 +1,8 @@
 // Punto de entrada: navegación por pestañas (#hoy, #historial, #habitos)
 // y diálogo de ajustes.
 
-import { api } from './api.js';
-import { getConfig, isConfigured, saveConfig } from './config.js';
+import { setupAuthScreen, showAuthScreen } from './auth.js';
+import { clearSession, getSession } from './config.js';
 import { setupInstall } from './install.js';
 import { toast } from './ui.js';
 import * as habitsView from './views/habits.js';
@@ -66,48 +66,49 @@ document.querySelectorAll('dialog [data-close]').forEach((btn) => {
 });
 
 const settingsDialog = document.getElementById('settings-dialog');
-const settingsForm = document.getElementById('settings-form');
-const settingsError = document.getElementById('settings-error');
+const demoBanner = document.getElementById('demo-banner');
 
 function openSettings() {
-  const { apiUrl, token } = getConfig();
-  settingsForm.apiUrl.value = apiUrl;
-  settingsForm.token.value = token;
-  settingsError.hidden = true;
+  document.getElementById('account-email').textContent = getSession()?.isDemo
+    ? 'Usuario demo (temporal)'
+    : (getSession()?.email ?? '');
   settingsDialog.showModal();
 }
 
-settingsForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const apiUrl = settingsForm.apiUrl.value.trim();
-  const token = settingsForm.token.value.trim();
-  if (!apiUrl || !token) {
-    settingsError.textContent = 'Rellena la URL y el token';
-    settingsError.hidden = false;
-    return;
-  }
+function signOut({ message = '', mode } = {}) {
+  clearSession();
+  settingsDialog.open && settingsDialog.close();
+  currentRender?.abort();
+  viewEl.replaceChildren();
+  showAuthScreen({ message, mode });
+}
 
-  saveConfig({ apiUrl, token });
-  const submit = settingsForm.querySelector('[type=submit]');
-  submit.disabled = true;
-  try {
-    await api.listHabits();
-    settingsDialog.close();
-    toast('Conectado ✔', 'success');
-    render();
-  } catch (err) {
-    settingsError.textContent = err.message;
-    settingsError.hidden = false;
-  } finally {
-    submit.disabled = false;
+document.getElementById('open-settings').addEventListener('click', openSettings);
+document.getElementById('logout-btn').addEventListener('click', () => signOut());
+// En la demo, "Crear cuenta" cierra la demo y abre el registro
+document.getElementById('demo-signup').addEventListener('click', () => signOut({ mode: 'register' }));
+window.addEventListener('auth:expired', () => {
+  if (!document.body.classList.contains('signed-out')) {
+    signOut({ message: 'Tu sesión ha caducado. Vuelve a entrar.', mode: 'login' });
   }
 });
 
-document.getElementById('open-settings').addEventListener('click', openSettings);
+function showApp() {
+  const session = getSession();
+  document.body.classList.remove('signed-out');
+  demoBanner.hidden = !session?.isDemo;
+  render();
+}
 
 // ---------- arranque ----------
 
 setupInstall();
-window.addEventListener('hashchange', render);
-render();
-if (!isConfigured()) openSettings();
+setupAuthScreen((user) => {
+  if (!location.hash) location.hash = 'hoy';
+  toast(user.is_demo ? '¡Bienvenido a la demo! 👋' : 'Sesión iniciada ✔', 'success');
+  showApp();
+});
+window.addEventListener('hashchange', () => getSession() && render());
+
+if (getSession()) showApp();
+else showAuthScreen();
