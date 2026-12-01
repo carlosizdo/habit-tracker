@@ -49,5 +49,5 @@ class Store(ABC):
 
     # ---------- ciclo de vida ----------
 
-    def close(self) -> None:
+    def close(self) -> None:  # noqa: B027 (vacío a propósito: JsonStore no necesita cerrar nada)
         """Libera recursos (conexiones). Por defecto no hace nada."""

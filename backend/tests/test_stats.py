@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -20,7 +20,7 @@ def make_habit(frequency=DAILY, created: date = date(2026, 1, 1)) -> Habit:
         id="h1",
         name="Test",
         frequency=frequency,
-        created_at=datetime(created.year, created.month, created.day, tzinfo=timezone.utc),
+        created_at=datetime(created.year, created.month, created.day, tzinfo=UTC),
     )
 
 
@@ -173,7 +173,7 @@ def test_habit_start_uses_app_timezone():
     habit = Habit(
         id="h1",
         name="Nocturno",
-        created_at=datetime(2026, 11, 24, 23, 30, tzinfo=timezone.utc),
+        created_at=datetime(2026, 11, 24, 23, 30, tzinfo=UTC),
     )
     done_today = checks(TODAY)  # TODAY es el 25
 

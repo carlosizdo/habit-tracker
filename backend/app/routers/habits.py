@@ -38,7 +38,7 @@ def update_habit(
     try:
         updated = Habit.model_validate(habit.model_dump() | changes)
     except ValidationError as e:
-        raise HTTPException(status_code=422, detail=e.errors(include_context=False))
+        raise HTTPException(status_code=422, detail=e.errors(include_context=False)) from e
     return store.save_habit(updated)
 
 

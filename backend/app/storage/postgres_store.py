@@ -9,7 +9,7 @@
   ON CONFLICT ... DO UPDATE lo reemplaza (un "upsert").
 """
 
-from datetime import date, timezone
+from datetime import UTC, date
 
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -51,7 +51,7 @@ def _row_to_habit(row: dict) -> Habit:
         frequency=Frequency(type=row["frequency_type"], times_per_week=row["times_per_week"]),
         # Postgres devuelve TIMESTAMPTZ en la zona de la sesión: lo pasamos a UTC
         # para responder igual que JsonStore
-        created_at=row["created_at"].astimezone(timezone.utc),
+        created_at=row["created_at"].astimezone(UTC),
         archived=row["archived"],
     )
 

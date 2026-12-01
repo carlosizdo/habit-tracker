@@ -7,8 +7,8 @@ Los modelos *Create* / *Update* son lo que recibe la API; Habit y Check
 son lo que se guarda en los JSON.
 """
 
+from datetime import UTC, datetime
 from datetime import date as Date
-from datetime import datetime, timezone
 from typing import Literal, Self
 from uuid import uuid4
 
@@ -56,7 +56,7 @@ class HabitUpdate(BaseModel):
 
 class Habit(HabitBase):
     id: str = Field(default_factory=lambda: uuid4().hex)
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     archived: bool = False
 
 
