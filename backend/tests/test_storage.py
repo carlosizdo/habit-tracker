@@ -164,3 +164,31 @@ def test_json_persists_to_disk(tmp_path):
 def test_json_no_temp_files_left_behind(tmp_path):
     JsonStore(tmp_path).save_habit(Habit(name="Leer"))
     assert sorted(p.name for p in tmp_path.iterdir()) == ["habits.json"]
+
+
+# ---------- comando claim-habits ----------
+
+
+def test_manage_claim_habits(tmp_path, monkeypatch, capsys):
+    from app.manage import main
+
+    store = JsonStore(tmp_path)
+    store.create_user(User(email="ana@ejemplo.com", password_hash="h"))
+    store.save_habit(Habit(name="De antes"))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    main(["claim-habits", "--email", "ANA@ejemplo.com"])
+
+    assert "Asignados 1 hábitos" in capsys.readouterr().out
+    user = store.get_user_by_email("ana@ejemplo.com")
+    assert [h.name for h in store.list_habits(user.id)] == ["De antes"]
+
+
+def test_manage_claim_habits_unknown_email(tmp_path, monkeypatch):
+    from app.manage import main
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(SystemExit):
+        main(["claim-habits", "--email", "nadie@ejemplo.com"])
