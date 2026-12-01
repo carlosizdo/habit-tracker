@@ -6,6 +6,8 @@
   ficheros JSON en DATA_DIR.
 - DATA_DIR: carpeta de los JSON (por defecto `data`).
 - CORS_ORIGINS: orígenes permitidos separados por comas (la URL de Netlify).
+- RATE_LIMIT_PER_MINUTE: peticiones por minuto e IP en las rutas protegidas (60).
+- AUTH_FAILURES_PER_MINUTE: intentos con token incorrecto por minuto e IP (10).
 - APP_TIMEZONE: zona horaria para saber qué día es "hoy" (por defecto
   Europe/Madrid; el servidor de Render funciona en UTC).
 """
@@ -38,6 +40,8 @@ class Settings:
     cors_origins: list[str] = field(default_factory=lambda: DEFAULT_CORS.split(","))
     timezone: str = "Europe/Madrid"
     database_url: str | None = None
+    rate_limit_per_minute: int = 60
+    auth_failures_per_minute: int = 10
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -54,6 +58,8 @@ class Settings:
             cors_origins=[normalize_origin(o) for o in origins.split(",") if o.strip()],
             timezone=os.environ.get("APP_TIMEZONE", "Europe/Madrid"),
             database_url=os.environ.get("DATABASE_URL", "").strip() or None,
+            rate_limit_per_minute=int(os.environ.get("RATE_LIMIT_PER_MINUTE", "60")),
+            auth_failures_per_minute=int(os.environ.get("AUTH_FAILURES_PER_MINUTE", "10")),
         )
 
     def today(self) -> date:

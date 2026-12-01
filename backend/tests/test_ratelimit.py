@@ -1,0 +1,100 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from app.ratelimit import SlidingWindowLimiter
+
+TOKEN = "test-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+# ---------- limitador ----------
+
+
+def test_limiter_blocks_after_limit_and_recovers():
+    clock = FakeClock()
+    limiter = SlidingWindowLimiter(limit=2, window_seconds=60, clock=clock)
+
+    assert limiter.hit("ip") is True
+    assert limiter.hit("ip") is True
+    assert limiter.hit("ip") is False  # tercera dentro del minuto
+    assert limiter.hit("otra-ip") is True  # cada IP lleva su cuenta
+
+    clock.now = 60.0  # pasa la ventana
+    assert limiter.hit("ip") is True
+
+
+def test_limiter_window_slides():
+    clock = FakeClock()
+    limiter = SlidingWindowLimiter(limit=2, window_seconds=60, clock=clock)
+    limiter.hit("ip")  # t=0
+    clock.now = 30.0
+    limiter.hit("ip")  # t=30
+    clock.now = 59.0
+    assert limiter.hit("ip") is False
+    clock.now = 60.0  # la de t=0 ya salió de la ventana
+    assert limiter.hit("ip") is True
+
+
+def test_is_full_does_not_count_as_a_hit():
+    limiter = SlidingWindowLimiter(limit=1)
+    assert limiter.is_full("ip") is False
+    assert limiter.is_full("ip") is False
+    limiter.hit("ip")
+    assert limiter.is_full("ip") is True
+
+
+# ---------- API ----------
+
+
+@pytest.fixture
+def make_client(tmp_path):
+    def _make(**limits):
+        settings = Settings(api_token=TOKEN, data_dir=tmp_path, **limits)
+        return TestClient(create_app(settings))
+
+    return _make
+
+
+def test_too_many_requests_returns_429(make_client):
+    client = make_client(rate_limit_per_minute=3)
+    for _ in range(3):
+        assert client.get("/habits", headers=AUTH).status_code == 200
+
+    r = client.get("/habits", headers=AUTH)
+    assert r.status_code == 429
+    assert r.headers["Retry-After"] == "60"
+
+
+def test_repeated_bad_tokens_are_blocked_even_with_the_right_one(make_client):
+    client = make_client(auth_failures_per_minute=2)
+    bad = {"Authorization": "Bearer mal"}
+    assert client.get("/habits", headers=bad).status_code == 401
+    assert client.get("/habits", headers=bad).status_code == 401
+
+    # Tras 2 fallos, esta IP queda bloqueada un minuto aunque acierte
+    assert client.get("/habits", headers=bad).status_code == 429
+    assert client.get("/habits", headers=AUTH).status_code == 429
+
+
+def test_health_is_not_rate_limited(make_client):
+    client = make_client(rate_limit_per_minute=1)
+    for _ in range(5):
+        assert client.get("/health").status_code == 200
+
+
+def test_rate_limit_settings_from_env(monkeypatch):
+    monkeypatch.setenv("API_TOKEN", TOKEN)
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "120")
+    monkeypatch.setenv("AUTH_FAILURES_PER_MINUTE", "5")
+    s = Settings.from_env()
+    assert (s.rate_limit_per_minute, s.auth_failures_per_minute) == (120, 5)

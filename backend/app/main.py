@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings
 from .deps import require_token
+from .ratelimit import SlidingWindowLimiter
 from .routers import checks, habits
 from .storage import Store, make_store
 
@@ -30,6 +31,8 @@ def create_app(settings: Settings | None = None, store: Store | None = None) -> 
     app = FastAPI(title="Habit Tracker API", version="0.2.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.store = store
+    app.state.rate_limiter = SlidingWindowLimiter(settings.rate_limit_per_minute)
+    app.state.auth_limiter = SlidingWindowLimiter(settings.auth_failures_per_minute)
 
     app.add_middleware(
         CORSMiddleware,
