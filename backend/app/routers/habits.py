@@ -66,7 +66,7 @@ def habit_stats(
     settings: Settings = Depends(get_settings),
 ):
     checks = store.list_checks(habit_id=habit.id)
-    return compute_stats(habit, checks, resolve_today(today, settings))
+    return compute_stats(habit, checks, resolve_today(today, settings), settings.timezone)
 
 
 @router.get("/stats", response_model=list[HabitStats])
@@ -79,6 +79,6 @@ def all_stats(
     day = resolve_today(today, settings)
     all_checks = store.list_checks()
     return [
-        compute_stats(h, [c for c in all_checks if c.habit_id == h.id], day)
+        compute_stats(h, [c for c in all_checks if c.habit_id == h.id], day, settings.timezone)
         for h in store.list_habits()
     ]

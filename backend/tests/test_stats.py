@@ -163,3 +163,24 @@ def test_pct_weekly_partial():
     # 30 días con objetivo 3/semana -> se esperan 3*30/7 ≈ 12.86; hechos 6 -> 46.7 %
     s = stats([days_ago(n) for n in (0, 3, 6, 9, 12, 15)], THREE_A_WEEK)
     assert s.last_30_days_pct == pytest.approx(46.7)
+
+
+# ---------- zona horaria ----------
+
+
+def test_habit_start_uses_app_timezone():
+    # 23:30 UTC del 24 de noviembre = 00:30 del 25 en Madrid (UTC+1 en invierno)
+    habit = Habit(
+        id="h1",
+        name="Nocturno",
+        created_at=datetime(2026, 11, 24, 23, 30, tzinfo=timezone.utc),
+    )
+    done_today = checks(TODAY)  # TODAY es el 25
+
+    madrid = compute_stats(habit, done_today, TODAY, "Europe/Madrid")
+    # En Madrid el hábito empieza el 25: 1 día esperado y 1 hecho -> 100 %
+    assert madrid.last_7_days_pct == 100.0
+
+    utc = compute_stats(habit, done_today, TODAY, "UTC")
+    # En UTC empezaría el 24: 2 días esperados y 1 hecho -> 50 %
+    assert utc.last_7_days_pct == 50.0

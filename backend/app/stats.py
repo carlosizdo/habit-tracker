@@ -28,6 +28,7 @@ Porcentajes (últimos 7 y 30 días)
 from collections import Counter
 from collections.abc import Iterable
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 from .models import Check, Frequency, Habit, HabitStats
 
@@ -127,10 +128,19 @@ def completion_pct(
 # ---------- todo junto ----------
 
 
-def compute_stats(habit: Habit, checks: Iterable[Check], today: date) -> HabitStats:
+def compute_stats(
+    habit: Habit, checks: Iterable[Check], today: date, timezone: str = "UTC"
+) -> HabitStats:
+    """`today` ya viene en la zona de la app; `timezone` es esa misma zona.
+
+    created_at se guarda en UTC: un hábito creado a las 00:30 en Madrid tiene
+    created_at del día anterior en UTC. Lo pasamos a la zona de la app para
+    que su primer día coincida con el "hoy" que ve el usuario.
+    """
     done = done_dates(checks, today)
     freq = habit.frequency
-    habit_start = min([habit.created_at.date(), *done])
+    created_local = habit.created_at.astimezone(ZoneInfo(timezone)).date()
+    habit_start = min([created_local, *done])
 
     if freq.type == "daily":
         unit = "days"
