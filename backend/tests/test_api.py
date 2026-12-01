@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
-SECRET = "secreto-de-test"
+SECRET = "secreto-de-test-con-al-menos-32-bytes-de-largo"
 TODAY = "2026-11-25"
 
 

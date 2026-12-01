@@ -1,10 +1,12 @@
-"""Registro, inicio de sesión y usuario actual."""
+"""Registro, inicio de sesión, modo demo y usuario actual."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..config import Settings
+from ..demo import seed_demo_data
 from ..deps import (
     check_auth_failures,
     client_ip,
@@ -14,8 +16,8 @@ from ..deps import (
     too_many,
     unauthorized,
 )
-from ..models import AuthResponse, Credentials, User, UserPublic
-from ..security import create_access_token, hash_password, verify_password
+from ..models import AuthResponse, Credentials, LoginBody, User, UserPublic
+from ..security import UNUSABLE_PASSWORD, create_access_token, hash_password, verify_password
 from ..storage import Store
 from ..storage.base import EmailAlreadyRegistered
 
@@ -62,7 +64,7 @@ def register(
 
 @router.post("/login", response_model=AuthResponse)
 def login(
-    body: Credentials,
+    body: LoginBody,
     request: Request,
     settings: Settings = Depends(get_settings),
     store: Store = Depends(get_store),
@@ -74,6 +76,30 @@ def login(
         request.app.state.auth_limiter.hit(ip)
         raise unauthorized("Email o contraseña incorrectos")
     return auth_response(user, settings)
+
+
+@router.post(
+    "/demo",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_signups)],
+)
+def demo(settings: Settings = Depends(get_settings), store: Store = Depends(get_store)):
+    """Crea un usuario demo temporal con datos de ejemplo y devuelve su sesión."""
+    lifetime = timedelta(hours=settings.demo_hours)
+    store.delete_demo_users_created_before(datetime.now(UTC) - lifetime)
+
+    user = store.create_user(
+        User(
+            # .invalid es un dominio reservado: nunca será un email real
+            email=f"demo-{uuid4().hex[:12]}@demo.invalid",
+            password_hash=UNUSABLE_PASSWORD,  # no se puede entrar con contraseña
+            is_demo=True,
+        )
+    )
+    seed_demo_data(store, user.id, settings.today())
+    # La sesión demo dura lo mismo que el usuario demo
+    return auth_response(user, settings, expires_in=lifetime)
 
 
 @router.get("/me", response_model=UserPublic)

@@ -1,6 +1,6 @@
 """Registro, login, tokens y aislamiento entre usuarios (con JSON y Postgres)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +9,7 @@ from app.config import Settings
 from app.main import create_app
 from app.security import create_access_token, hash_password, verify_password
 
-SECRET = "secreto-de-test"
+SECRET = "secreto-de-test-con-al-menos-32-bytes-de-largo"
 PASSWORD = "contraseña-larga"
 DAY = "2026-11-25"
 
@@ -109,7 +109,9 @@ def test_expired_token_is_rejected(client, store):
 
 def test_token_signed_with_another_secret_is_rejected(client):
     user_id = register(client).json()["user"]["id"]
-    token, _ = create_access_token(user_id, "otro-secreto", timedelta(days=1))
+    token, _ = create_access_token(
+        user_id, "otro-secreto-distinto-tambien-de-32-bytes-o-mas", timedelta(days=1)
+    )
     assert client.get("/habits", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
@@ -162,3 +164,46 @@ def test_cannot_read_or_modify_another_users_habit(client, two_users, method, pa
 def test_checks_filter_by_other_users_habit_returns_nothing(client, two_users):
     _, bob, habit_id = two_users
     assert client.get(f"/checks?habit_id={habit_id}", headers=bob).json() == []
+
+
+# ---------- demo ----------
+
+
+def test_demo_creates_temporary_user_with_six_weeks_of_data(client):
+    r = client.post("/auth/demo")
+    assert r.status_code == 201
+    assert r.json()["user"]["is_demo"] is True
+    auth = bearer(r)
+
+    habits = client.get("/habits", headers=auth).json()
+    assert len(habits) == 4
+    checks = client.get("/checks", headers=auth).json()
+    dates = sorted(c["date"] for c in checks)
+    span = (date.fromisoformat(dates[-1]) - date.fromisoformat(dates[0])).days
+    assert span >= 35  # ~6 semanas de historial
+
+    stats = client.get("/stats", headers=auth).json()
+    assert any(s["current_streak"] >= 5 for s in stats)  # hay rachas visibles
+
+
+def test_each_demo_is_isolated(client):
+    first = bearer(client.post("/auth/demo"))
+    second = bearer(client.post("/auth/demo"))
+    habit_id = client.get("/habits", headers=first).json()[0]["id"]
+
+    client.delete(f"/habits/{habit_id}", headers=second)  # no es suyo: 404
+    assert len(client.get("/habits", headers=first).json()) == 4
+
+
+def test_cannot_log_in_as_demo_user_with_a_password(client):
+    email = client.post("/auth/demo").json()["user"]["email"]
+    r = client.post("/auth/login", json={"email": email, "password": "cualquier-cosa"})
+    assert r.status_code == 401
+
+
+def test_old_demo_users_are_deleted_when_a_new_demo_starts(tmp_path, store):
+    settings = Settings(jwt_secret=SECRET, data_dir=tmp_path, demo_hours=0)
+    with TestClient(create_app(settings, store=store)) as c:
+        old = c.post("/auth/demo").json()["user"]["id"]
+        c.post("/auth/demo")  # con demo_hours=0, la anterior ya ha caducado
+        assert store.get_user(old) is None

@@ -5,7 +5,7 @@ from app.config import Settings
 from app.main import create_app
 from app.ratelimit import SlidingWindowLimiter
 
-SECRET = "secreto-de-test"
+SECRET = "secreto-de-test-con-al-menos-32-bytes-de-largo"
 
 
 class FakeClock:

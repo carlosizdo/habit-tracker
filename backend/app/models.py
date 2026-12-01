@@ -99,10 +99,17 @@ class User(BaseModel):
 
 
 class Credentials(BaseModel):
-    """Cuerpo de POST /auth/register y /auth/login."""
+    """Cuerpo de POST /auth/register: se valida el formato del email."""
 
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+
+
+class LoginBody(BaseModel):
+    """Cuerpo de POST /auth/login: basta con que coincida, no se valida el formato."""
+
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=128)
 
 
 class UserPublic(BaseModel):
