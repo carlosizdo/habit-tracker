@@ -7,7 +7,7 @@
 - DATA_DIR: carpeta de los JSON (por defecto `data`).
 - CORS_ORIGINS: orígenes permitidos separados por comas (la URL de Netlify).
 - APP_TIMEZONE: zona horaria para saber qué día es "hoy" (por defecto
-  Europe/Madrid; el servidor de Fly.io funciona en UTC).
+  Europe/Madrid; el servidor de Render funciona en UTC).
 """
 
 import os
