@@ -3,7 +3,7 @@
 
 import { api } from '../api.js';
 import * as dates from '../dates.js';
-import { errorState, escapeHtml, frequencyLabel, streakLabel, toast } from '../ui.js';
+import { errorState, escapeHtml, frequencyLabel, skeleton, streakLabel, toast } from '../ui.js';
 
 let selected = dates.today();
 
@@ -22,7 +22,7 @@ export async function render(container, ctx, { signal } = {}) {
     </div>
     <button class="link-btn" id="back-today" hidden>Volver a hoy</button>
     <div id="today-summary"></div>
-    <ul class="habit-list" id="today-list"><li class="muted center">Cargando…</li></ul>
+    <ul class="habit-list" id="today-list">${skeleton(4)}</ul>
   `;
 
   const list = container.querySelector('#today-list');
@@ -30,6 +30,10 @@ export async function render(container, ctx, { signal } = {}) {
   const nextBtn = container.querySelector('[data-nav="1"]');
   const backToday = container.querySelector('#back-today');
   let loadId = 0;
+  // Último estado pintado. Al marcar un hábito se actualiza en local (optimista)
+  // y solo se piden las estadísticas, en vez de recargar las 3 peticiones.
+  let data = null;
+  const pending = new Set(); // hábitos con un cambio enviándose
 
   function paintNav() {
     const isToday = dates.isSameDay(selected, dates.today());
@@ -59,8 +63,10 @@ export async function render(container, ctx, { signal } = {}) {
     // Respuesta obsoleta: cambiaste de día (loadId) o de pestaña (signal)
     const stale = () => id !== loadId || signal?.aborted;
     try {
-      const data = await fetchData();
-      if (!stale()) paint(data);
+      const fresh = await fetchData();
+      if (stale()) return;
+      data = fresh;
+      paint();
     } catch (err) {
       if (stale()) return;
       summary.replaceChildren();
@@ -68,7 +74,8 @@ export async function render(container, ctx, { signal } = {}) {
     }
   }
 
-  function paint({ day, habits, checks, stats }) {
+  function paint() {
+    const { day, habits, checks, stats } = data;
     if (habits.length === 0) {
       summary.replaceChildren();
       list.innerHTML = `
@@ -121,21 +128,49 @@ export async function render(container, ctx, { signal } = {}) {
       .join('');
   }
 
+  /** Cambia el check de un hábito en `data` (sin red). */
+  function setLocalCheck(habitId, day, done) {
+    data.checks = data.checks.filter((c) => !(c.habit_id === habitId && c.date === day));
+    data.checks.push({ habit_id: habitId, date: day, done });
+  }
+
+  /** Repinta y devuelve el foco al checkbox (el repintado lo sustituye). */
+  function repaint(focusHabitId) {
+    const hadFocus = document.activeElement?.dataset?.habit === focusHabitId;
+    paint();
+    if (hadFocus) list.querySelector(`input[data-habit="${CSS.escape(focusHabitId)}"]`)?.focus();
+  }
+
   list.addEventListener('change', async (e) => {
     const input = e.target.closest('input[data-habit]');
-    if (!input) return;
+    if (!input || !data) return;
+    const habitId = input.dataset.habit;
+    if (pending.has(habitId)) {
+      // Aún se está guardando el cambio anterior: ignoramos el clic
+      input.checked = !input.checked;
+      return;
+    }
     const done = input.checked;
-    input.closest('.habit-item').classList.toggle('done', done);
-    input.disabled = true;
+    const day = data.day;
+    const id = loadId;
+    const stale = () => id !== loadId || signal?.aborted;
+
+    // 1) Optimista: se ve marcado (y el resumen actualizado) al instante
+    pending.add(habitId);
+    setLocalCheck(habitId, day, done);
+    repaint(habitId);
+
     try {
-      await api.setCheck(input.dataset.habit, dates.toISO(selected), done);
-      await load();
+      // 2) Guardar el check y 3) refrescar solo las rachas: 2 peticiones en total
+      await api.setCheck(habitId, day, done);
+      const stats = await api.allStats(dates.toISO(dates.today()));
+      if (!stale()) data.stats = stats;
     } catch (err) {
-      input.checked = !done;
-      input.closest('.habit-item').classList.toggle('done', !done);
+      if (!stale()) setLocalCheck(habitId, day, !done); // deshacer
       toast(err.message, 'error');
     } finally {
-      input.disabled = false;
+      pending.delete(habitId);
+      if (!stale()) repaint(habitId);
     }
   });
 
