@@ -14,6 +14,7 @@ import os
 
 import pytest
 
+from app.models import User
 from app.storage import JsonStore
 
 PG_URL = os.environ.get("TEST_DATABASE_URL")
@@ -40,6 +41,16 @@ def store(request, tmp_path):
 
     pg = PostgresStore(PG_URL)
     with pg.pool.connection() as conn:
-        conn.execute("TRUNCATE habits, checks")
+        conn.execute("TRUNCATE users, habits, checks")
     yield pg
     pg.close()
+
+
+@pytest.fixture
+def make_user(store):
+    """Crea usuarios en el store del test: make_user("ana@ejemplo.com")."""
+
+    def _make(email: str = "ana@ejemplo.com", **extra) -> User:
+        return store.create_user(User(email=email, password_hash="x", **extra))
+
+    return _make

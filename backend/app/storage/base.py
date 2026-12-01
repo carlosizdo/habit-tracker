@@ -7,45 +7,79 @@ La API solo conoce esta clase. Hay dos implementaciones:
   disco del plan gratuito de Render se borra en cada reinicio.
 
 create_app() elige una u otra según exista o no DATABASE_URL.
+
+Todo lo que toca hábitos o checks recibe el `user_id` del usuario que hace la
+petición y solo ve lo suyo: el aislamiento entre usuarios vive aquí, no en los
+routers, para que sea imposible olvidarlo en un endpoint nuevo.
 """
 
 from abc import ABC, abstractmethod
-from datetime import date
+from datetime import date, datetime
 
-from ..models import Check, Habit
+from ..models import Check, Habit, User
+
+
+class EmailAlreadyRegistered(Exception):
+    pass
 
 
 class Store(ABC):
+    # ---------- usuarios ----------
+
+    @abstractmethod
+    def create_user(self, user: User) -> User:
+        """Lanza EmailAlreadyRegistered si el email ya existe."""
+
+    @abstractmethod
+    def get_user(self, user_id: str) -> User | None: ...
+
+    @abstractmethod
+    def get_user_by_email(self, email: str) -> User | None: ...
+
+    @abstractmethod
+    def delete_demo_users_created_before(self, moment: datetime) -> int:
+        """Borra los usuarios demo antiguos (y sus datos). Devuelve cuántos."""
+
+    @abstractmethod
+    def claim_orphan_habits(self, user_id: str) -> int:
+        """Asigna a este usuario los hábitos sin dueño (anteriores a los usuarios)."""
+
     # ---------- hábitos ----------
 
     @abstractmethod
-    def list_habits(self, include_archived: bool = False) -> list[Habit]: ...
+    def list_habits(self, user_id: str, include_archived: bool = False) -> list[Habit]: ...
 
     @abstractmethod
-    def get_habit(self, habit_id: str) -> Habit | None: ...
+    def get_habit(self, user_id: str, habit_id: str) -> Habit | None:
+        """None si no existe o si es de otro usuario."""
 
     @abstractmethod
     def save_habit(self, habit: Habit) -> Habit:
-        """Crea el hábito o lo reemplaza si ya existe uno con ese id."""
+        """Crea el hábito o lo reemplaza si ya existe uno con ese id.
+
+        habit.user_id debe venir rellenado; los routers comprueban antes con
+        get_habit() que el hábito existente es del mismo usuario.
+        """
 
     @abstractmethod
-    def delete_habit(self, habit_id: str) -> bool:
-        """Borra el hábito y sus checks. Devuelve False si no existía."""
+    def delete_habit(self, user_id: str, habit_id: str) -> bool:
+        """Borra el hábito y sus checks. False si no existe o es de otro usuario."""
 
     # ---------- checks ----------
 
     @abstractmethod
     def list_checks(
         self,
+        user_id: str,
         habit_id: str | None = None,
         start: date | None = None,
         end: date | None = None,
     ) -> list[Check]:
-        """Checks filtrados por hábito y/o rango de fechas (extremos incluidos)."""
+        """Checks de los hábitos del usuario, filtrados por hábito y/o fechas."""
 
     @abstractmethod
     def set_check(self, check: Check) -> Check:
-        """Marca o desmarca un día. Si ya había un check ese día, lo reemplaza."""
+        """Marca o desmarca un día (el router ya comprobó que el hábito es del usuario)."""
 
     # ---------- ciclo de vida ----------
 

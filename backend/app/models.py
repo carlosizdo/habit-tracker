@@ -2,6 +2,7 @@
 
 - Habit: un hábito que quieres seguir.
 - Check: el registro de un día concreto para un hábito (hecho / no hecho).
+- User: una cuenta (email + hash de la contraseña). Cada hábito es de un usuario.
 
 Los modelos *Create* / *Update* son lo que recibe la API; Habit y Check
 son lo que se guarda en los JSON.
@@ -12,7 +13,7 @@ from datetime import date as Date
 from typing import Literal, Self
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class Frequency(BaseModel):
@@ -54,10 +55,18 @@ class HabitUpdate(BaseModel):
     frequency: Frequency | None = None
 
 
-class Habit(HabitBase):
+class HabitOut(HabitBase):
+    """Lo que devuelve la API: el hábito sin el dueño (user_id es interno)."""
+
     id: str = Field(default_factory=lambda: uuid4().hex)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     archived: bool = False
+
+
+class Habit(HabitOut):
+    """Lo que se guarda: incluye el dueño. None = hábito anterior a los usuarios."""
+
+    user_id: str | None = None
 
 
 class Check(BaseModel):
@@ -76,3 +85,34 @@ class HabitStats(BaseModel):
     last_7_days_pct: float
     last_30_days_pct: float
     total_done: int
+
+
+# ---------- usuarios ----------
+
+
+class User(BaseModel):
+    id: str = Field(default_factory=lambda: uuid4().hex)
+    email: str  # siempre en minúsculas
+    password_hash: str
+    is_demo: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class Credentials(BaseModel):
+    """Cuerpo de POST /auth/register y /auth/login."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserPublic(BaseModel):
+    id: str
+    email: str
+    is_demo: bool
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime
+    user: UserPublic

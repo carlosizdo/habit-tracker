@@ -1,81 +1,163 @@
 """Tests del almacenamiento. Los que usan `store` corren con JSON y Postgres."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
-from app.models import Check, Frequency, Habit
+import pytest
+
+from app.models import Check, Frequency, Habit, User
 from app.storage import JsonStore
+from app.storage.base import EmailAlreadyRegistered
+
+DAY = date(2026, 11, 29)
 
 
-def test_empty_store_returns_empty_lists(store):
-    assert store.list_habits() == []
-    assert store.list_checks() == []
+# ---------- usuarios ----------
 
 
-def test_save_and_get_habit(store):
+def test_create_and_get_user(store):
+    user = store.create_user(User(email="Ana@Ejemplo.com", password_hash="h"))
+    assert user.email == "ana@ejemplo.com"  # siempre en minúsculas
+    assert store.get_user(user.id) == user
+    assert store.get_user_by_email("ANA@ejemplo.com") == user
+    assert store.get_user("no-existe") is None
+    assert store.get_user_by_email("nadie@ejemplo.com") is None
+
+
+def test_duplicate_email_is_rejected(store):
+    store.create_user(User(email="ana@ejemplo.com", password_hash="h"))
+    with pytest.raises(EmailAlreadyRegistered):
+        store.create_user(User(email="ANA@ejemplo.com", password_hash="h"))
+
+
+def test_delete_old_demo_users_with_their_data(store, make_user):
+    now = datetime.now(UTC)
+    real = make_user("real@ejemplo.com")
+    old_demo = make_user("demo-1@demo.invalid", is_demo=True, created_at=now - timedelta(days=2))
+    new_demo = make_user("demo-2@demo.invalid", is_demo=True)
+    habit = store.save_habit(Habit(name="Demo", user_id=old_demo.id))
+    store.set_check(Check(habit_id=habit.id, date=DAY, done=True))
+
+    assert store.delete_demo_users_created_before(now - timedelta(days=1)) == 1
+    assert store.get_user(old_demo.id) is None
+    assert store.get_user(new_demo.id) is not None
+    assert store.get_user(real.id) is not None
+    assert store.list_checks(old_demo.id) == []
+
+
+def test_claim_orphan_habits(store, make_user):
+    user = make_user()
+    store.save_habit(Habit(name="De antes", user_id=None))
+    assert store.list_habits(user.id) == []
+
+    assert store.claim_orphan_habits(user.id) == 1
+    assert [h.name for h in store.list_habits(user.id)] == ["De antes"]
+    assert store.claim_orphan_habits(user.id) == 0
+
+
+# ---------- hábitos ----------
+
+
+def test_empty_store_returns_empty_lists(store, make_user):
+    user = make_user()
+    assert store.list_habits(user.id) == []
+    assert store.list_checks(user.id) == []
+
+
+def test_save_and_get_habit(store, make_user):
+    user = make_user()
     habit = store.save_habit(
-        Habit(name="Gym", emoji="💪", frequency=Frequency(type="weekly", times_per_week=3))
+        Habit(
+            name="Gym",
+            emoji="💪",
+            frequency=Frequency(type="weekly", times_per_week=3),
+            user_id=user.id,
+        )
     )
-    assert store.get_habit(habit.id) == habit
-    assert store.get_habit("no-existe") is None
+    assert store.get_habit(user.id, habit.id) == habit
+    assert store.get_habit(user.id, "no-existe") is None
 
 
-def test_save_habit_updates_existing(store):
-    habit = store.save_habit(Habit(name="Leer"))
+def test_save_habit_updates_existing(store, make_user):
+    user = make_user()
+    habit = store.save_habit(Habit(name="Leer", user_id=user.id))
     store.save_habit(habit.model_copy(update={"name": "Leer 20 min", "emoji": None}))
 
-    habits = store.list_habits()
+    habits = store.list_habits(user.id)
     assert len(habits) == 1
     assert habits[0].name == "Leer 20 min"
     assert habits[0].created_at == habit.created_at
 
 
-def test_archived_habits_hidden_by_default(store):
-    store.save_habit(Habit(name="Activo"))
-    store.save_habit(Habit(name="Archivado", archived=True))
+def test_archived_habits_hidden_by_default(store, make_user):
+    user = make_user()
+    store.save_habit(Habit(name="Activo", user_id=user.id))
+    store.save_habit(Habit(name="Archivado", archived=True, user_id=user.id))
 
-    assert [h.name for h in store.list_habits()] == ["Activo"]
-    assert len(store.list_habits(include_archived=True)) == 2
-
-
-def test_set_check_replaces_same_day(store):
-    habit = store.save_habit(Habit(name="Leer"))
-    day = date(2026, 11, 29)
-    store.set_check(Check(habit_id=habit.id, date=day, done=True))
-    store.set_check(Check(habit_id=habit.id, date=day, done=False))
-
-    assert store.list_checks(habit_id=habit.id) == [Check(habit_id=habit.id, date=day, done=False)]
+    assert [h.name for h in store.list_habits(user.id)] == ["Activo"]
+    assert len(store.list_habits(user.id, include_archived=True)) == 2
 
 
-def test_list_checks_filters_by_range(store):
-    habit = store.save_habit(Habit(name="Leer"))
+def test_set_check_replaces_same_day(store, make_user):
+    user = make_user()
+    habit = store.save_habit(Habit(name="Leer", user_id=user.id))
+    store.set_check(Check(habit_id=habit.id, date=DAY, done=True))
+    store.set_check(Check(habit_id=habit.id, date=DAY, done=False))
+
+    assert store.list_checks(user.id, habit_id=habit.id) == [
+        Check(habit_id=habit.id, date=DAY, done=False)
+    ]
+
+
+def test_list_checks_filters_by_range(store, make_user):
+    user = make_user()
+    habit = store.save_habit(Habit(name="Leer", user_id=user.id))
     for d in (1, 10, 20):
         store.set_check(Check(habit_id=habit.id, date=date(2026, 11, d), done=True))
 
-    result = store.list_checks(start=date(2026, 11, 5), end=date(2026, 11, 20))
+    result = store.list_checks(user.id, start=date(2026, 11, 5), end=date(2026, 11, 20))
     assert [c.date.day for c in result] == [10, 20]
 
 
-def test_delete_habit_removes_its_checks(store):
-    keep = store.save_habit(Habit(name="Keep"))
-    gone = store.save_habit(Habit(name="Gone"))
-    day = date(2026, 11, 29)
-    store.set_check(Check(habit_id=keep.id, date=day, done=True))
-    store.set_check(Check(habit_id=gone.id, date=day, done=True))
+def test_delete_habit_removes_its_checks(store, make_user):
+    user = make_user()
+    keep = store.save_habit(Habit(name="Keep", user_id=user.id))
+    gone = store.save_habit(Habit(name="Gone", user_id=user.id))
+    store.set_check(Check(habit_id=keep.id, date=DAY, done=True))
+    store.set_check(Check(habit_id=gone.id, date=DAY, done=True))
 
-    assert store.delete_habit(gone.id) is True
-    assert store.get_habit(gone.id) is None
-    assert [c.habit_id for c in store.list_checks()] == [keep.id]
-    assert store.delete_habit("no-existe") is False
+    assert store.delete_habit(user.id, gone.id) is True
+    assert store.get_habit(user.id, gone.id) is None
+    assert [c.habit_id for c in store.list_checks(user.id)] == [keep.id]
+    assert store.delete_habit(user.id, "no-existe") is False
+
+
+# ---------- aislamiento entre usuarios ----------
+
+
+def test_users_only_see_their_own_data(store, make_user):
+    ana, bob = make_user("ana@ejemplo.com"), make_user("bob@ejemplo.com")
+    habit = store.save_habit(Habit(name="De Ana", user_id=ana.id))
+    store.set_check(Check(habit_id=habit.id, date=DAY, done=True))
+
+    assert store.list_habits(bob.id, include_archived=True) == []
+    assert store.get_habit(bob.id, habit.id) is None
+    assert store.list_checks(bob.id) == []
+    assert store.list_checks(bob.id, habit_id=habit.id) == []
+
+    assert store.delete_habit(bob.id, habit.id) is False
+    assert store.get_habit(ana.id, habit.id) is not None  # sigue ahí
 
 
 # ---------- específicos de JSON ----------
 
 
 def test_json_persists_to_disk(tmp_path):
-    habit = JsonStore(tmp_path).save_habit(Habit(name="Leer", emoji="📚"))
+    store = JsonStore(tmp_path)
+    user = store.create_user(User(email="ana@ejemplo.com", password_hash="h"))
+    habit = store.save_habit(Habit(name="Leer", emoji="📚", user_id=user.id))
 
-    assert JsonStore(tmp_path).get_habit(habit.id) == habit
+    assert JsonStore(tmp_path).get_habit(user.id, habit.id) == habit
     assert json.loads((tmp_path / "habits.json").read_text())[0]["name"] == "Leer"
 
 

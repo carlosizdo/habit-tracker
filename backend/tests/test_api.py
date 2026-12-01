@@ -6,16 +6,30 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
-TOKEN = "test-token"
+SECRET = "secreto-de-test"
 TODAY = "2026-11-25"
 
 
+def register(client: TestClient, email: str = "ana@ejemplo.com") -> dict:
+    """Registra un usuario y devuelve la cabecera Authorization con su token."""
+    r = client.post("/auth/register", json={"email": email, "password": "contraseña-larga"})
+    assert r.status_code == 201, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
 @pytest.fixture
-def client(tmp_path, store):
-    # `store` viene de conftest.py: los tests de la API corren con JSON y con Postgres
-    app = create_app(Settings(api_token=TOKEN, data_dir=tmp_path), store=store)
-    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+def anon(tmp_path, store):
+    """Cliente sin sesión. `store` viene de conftest.py: JSON y Postgres."""
+    app = create_app(Settings(jwt_secret=SECRET, data_dir=tmp_path), store=store)
+    with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def client(anon):
+    """Cliente con la sesión de un usuario recién registrado."""
+    anon.headers.update(register(anon))
+    return anon
 
 
 @pytest.fixture
@@ -26,21 +40,23 @@ def habit(client):
 # ---------- auth ----------
 
 
-def test_health_needs_no_token(tmp_path):
-    app = create_app(Settings(api_token=TOKEN, data_dir=tmp_path))
-    assert TestClient(app).get("/health").json() == {"status": "ok"}
+def test_health_needs_no_token(anon):
+    assert anon.get("/health").json() == {"status": "ok"}
 
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer mal"}])
-def test_requests_without_valid_token_are_rejected(tmp_path, headers):
-    app = create_app(Settings(api_token=TOKEN, data_dir=tmp_path))
-    assert TestClient(app).get("/habits", headers=headers).status_code == 401
+def test_requests_without_valid_token_are_rejected(anon, headers):
+    assert anon.get("/habits", headers=headers).status_code == 401
 
 
-def test_missing_api_token_env_fails(monkeypatch):
-    monkeypatch.delenv("API_TOKEN", raising=False)
+def test_missing_jwt_secret_env_fails(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(RuntimeError):
         Settings.from_env()
+
+
+def test_habit_response_does_not_expose_owner(habit):
+    assert "user_id" not in habit
 
 
 # ---------- hábitos ----------
@@ -146,7 +162,7 @@ def test_all_stats_skips_archived(client, habit):
 
 
 def test_today_defaults_to_configured_timezone(tmp_path):
-    settings = Settings(api_token=TOKEN, data_dir=tmp_path, timezone="Europe/Madrid")
+    settings = Settings(jwt_secret=SECRET, data_dir=tmp_path, timezone="Europe/Madrid")
     assert isinstance(settings.today(), date)
 
 
@@ -158,7 +174,7 @@ def test_today_defaults_to_configured_timezone(tmp_path):
     ["habits.example.app", "https://habits.example.app/", " https://habits.example.app "],
 )
 def test_cors_origin_is_normalized(monkeypatch, raw):
-    monkeypatch.setenv("API_TOKEN", TOKEN)
+    monkeypatch.setenv("JWT_SECRET", SECRET)
     monkeypatch.setenv("CORS_ORIGINS", f"{raw},http://localhost:5500")
     assert Settings.from_env().cors_origins == [
         "https://habits.example.app",
@@ -168,7 +184,7 @@ def test_cors_origin_is_normalized(monkeypatch, raw):
 
 def test_cors_preflight_allows_frontend(tmp_path):
     settings = Settings(
-        api_token=TOKEN, data_dir=tmp_path, cors_origins=["https://habits.example.app"]
+        jwt_secret=SECRET, data_dir=tmp_path, cors_origins=["https://habits.example.app"]
     )
     r = TestClient(create_app(settings)).options(
         "/habits",

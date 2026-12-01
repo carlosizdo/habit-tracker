@@ -8,16 +8,20 @@
   ON CONFLICT ... DO UPDATE lo reemplaza (un "upsert").
 """
 
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 
+import psycopg
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from ..models import Check, Frequency, Habit
-from .base import Store
+from ..models import Check, Frequency, Habit, User
+from .base import EmailAlreadyRegistered, Store
 from .migrate import migrate
 
-HABIT_COLUMNS = "id, name, emoji, color, frequency_type, times_per_week, created_at, archived"
+HABIT_COLUMNS = (
+    "id, name, emoji, color, frequency_type, times_per_week, created_at, archived, user_id"
+)
+USER_COLUMNS = "id, email, password_hash, is_demo, created_at"
 
 
 def _row_to_habit(row: dict) -> Habit:
@@ -31,7 +35,12 @@ def _row_to_habit(row: dict) -> Habit:
         # para responder igual que JsonStore
         created_at=row["created_at"].astimezone(UTC),
         archived=row["archived"],
+        user_id=row["user_id"],
     )
+
+
+def _row_to_user(row: dict) -> User:
+    return User(**{**row, "created_at": row["created_at"].astimezone(UTC)})
 
 
 class PostgresStore(Store):
@@ -53,20 +62,60 @@ class PostgresStore(Store):
     def close(self) -> None:
         self.pool.close()
 
-    # ---------- hábitos ----------
+    # ---------- usuarios ----------
 
-    def list_habits(self, include_archived: bool = False) -> list[Habit]:
-        sql = f"SELECT {HABIT_COLUMNS} FROM habits"
-        if not include_archived:
-            sql += " WHERE NOT archived"
-        sql += " ORDER BY created_at"
-        with self.pool.connection() as conn:
-            return [_row_to_habit(r) for r in conn.execute(sql).fetchall()]
+    def create_user(self, user: User) -> User:
+        user = user.model_copy(update={"email": user.email.lower()})
+        try:
+            with self.pool.connection() as conn:
+                conn.execute(
+                    f"INSERT INTO users ({USER_COLUMNS}) VALUES (%s, %s, %s, %s, %s)",
+                    (user.id, user.email, user.password_hash, user.is_demo, user.created_at),
+                )
+        except psycopg.errors.UniqueViolation as e:
+            raise EmailAlreadyRegistered(user.email) from e
+        return user
 
-    def get_habit(self, habit_id: str) -> Habit | None:
+    def get_user(self, user_id: str) -> User | None:
         with self.pool.connection() as conn:
             row = conn.execute(
-                f"SELECT {HABIT_COLUMNS} FROM habits WHERE id = %s", (habit_id,)
+                f"SELECT {USER_COLUMNS} FROM users WHERE id = %s", (user_id,)
+            ).fetchone()
+        return _row_to_user(row) if row else None
+
+    def get_user_by_email(self, email: str) -> User | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                f"SELECT {USER_COLUMNS} FROM users WHERE lower(email) = lower(%s)", (email,)
+            ).fetchone()
+        return _row_to_user(row) if row else None
+
+    def delete_demo_users_created_before(self, moment: datetime) -> int:
+        # ON DELETE CASCADE borra sus hábitos y, en cadena, sus checks
+        with self.pool.connection() as conn:
+            cur = conn.execute("DELETE FROM users WHERE is_demo AND created_at < %s", (moment,))
+            return cur.rowcount
+
+    def claim_orphan_habits(self, user_id: str) -> int:
+        with self.pool.connection() as conn:
+            cur = conn.execute("UPDATE habits SET user_id = %s WHERE user_id IS NULL", (user_id,))
+            return cur.rowcount
+
+    # ---------- hábitos ----------
+
+    def list_habits(self, user_id: str, include_archived: bool = False) -> list[Habit]:
+        sql = f"SELECT {HABIT_COLUMNS} FROM habits WHERE user_id = %s"
+        if not include_archived:
+            sql += " AND NOT archived"
+        sql += " ORDER BY created_at"
+        with self.pool.connection() as conn:
+            return [_row_to_habit(r) for r in conn.execute(sql, (user_id,)).fetchall()]
+
+    def get_habit(self, user_id: str, habit_id: str) -> Habit | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                f"SELECT {HABIT_COLUMNS} FROM habits WHERE id = %s AND user_id = %s",
+                (habit_id, user_id),
             ).fetchone()
         return _row_to_habit(row) if row else None
 
@@ -75,7 +124,7 @@ class PostgresStore(Store):
             conn.execute(
                 f"""
                 INSERT INTO habits ({HABIT_COLUMNS})
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (id) DO UPDATE SET
                     name = EXCLUDED.name,
                     emoji = EXCLUDED.emoji,
@@ -83,6 +132,8 @@ class PostgresStore(Store):
                     frequency_type = EXCLUDED.frequency_type,
                     times_per_week = EXCLUDED.times_per_week,
                     archived = EXCLUDED.archived
+                -- Defensa extra: nunca sobrescribir un hábito de otro usuario
+                WHERE habits.user_id = EXCLUDED.user_id
                 """,
                 (
                     habit.id,
@@ -93,39 +144,45 @@ class PostgresStore(Store):
                     habit.frequency.times_per_week,
                     habit.created_at,
                     habit.archived,
+                    habit.user_id,
                 ),
             )
         return habit
 
-    def delete_habit(self, habit_id: str) -> bool:
+    def delete_habit(self, user_id: str, habit_id: str) -> bool:
         with self.pool.connection() as conn:
-            cur = conn.execute("DELETE FROM habits WHERE id = %s", (habit_id,))
+            cur = conn.execute(
+                "DELETE FROM habits WHERE id = %s AND user_id = %s", (habit_id, user_id)
+            )
             return cur.rowcount > 0
 
     # ---------- checks ----------
 
     def list_checks(
         self,
+        user_id: str,
         habit_id: str | None = None,
         start: date | None = None,
         end: date | None = None,
     ) -> list[Check]:
-        conditions, params = [], []
+        # Los checks no tienen user_id: se filtran por el dueño de su hábito
+        conditions, params = ["h.user_id = %s"], [user_id]
         if habit_id is not None:
-            conditions.append("habit_id = %s")
+            conditions.append("c.habit_id = %s")
             params.append(habit_id)
         if start is not None:
-            conditions.append("date >= %s")
+            conditions.append("c.date >= %s")
             params.append(start)
         if end is not None:
-            conditions.append("date <= %s")
+            conditions.append("c.date <= %s")
             params.append(end)
 
-        sql = "SELECT habit_id, date, done FROM checks"
-        if conditions:
-            sql += " WHERE " + " AND ".join(conditions)
-        sql += " ORDER BY date, habit_id"
-
+        sql = (
+            "SELECT c.habit_id, c.date, c.done FROM checks c"
+            " JOIN habits h ON h.id = c.habit_id"
+            f" WHERE {' AND '.join(conditions)}"
+            " ORDER BY c.date, c.habit_id"
+        )
         with self.pool.connection() as conn:
             return [Check(**r) for r in conn.execute(sql, params).fetchall()]
 

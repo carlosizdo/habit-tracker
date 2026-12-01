@@ -9,13 +9,12 @@ Arrancar en local:
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings
-from .deps import require_token
 from .ratelimit import SlidingWindowLimiter
-from .routers import checks, habits
+from .routers import auth, checks, habits
 from .storage import Store, make_store
 
 
@@ -28,11 +27,12 @@ def create_app(settings: Settings | None = None, store: Store | None = None) -> 
         yield
         store.close()  # cierra el pool de conexiones al parar el servidor
 
-    app = FastAPI(title="Habit Tracker API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Habit Tracker API", version="0.3.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.store = store
     app.state.rate_limiter = SlidingWindowLimiter(settings.rate_limit_per_minute)
     app.state.auth_limiter = SlidingWindowLimiter(settings.auth_failures_per_minute)
+    app.state.signup_limiter = SlidingWindowLimiter(settings.signups_per_minute)
 
     app.add_middleware(
         CORSMiddleware,
@@ -46,8 +46,9 @@ def create_app(settings: Settings | None = None, store: Store | None = None) -> 
         """Sin token: lo usa Render para saber si la app está viva."""
         return {"status": "ok"}
 
-    protected = [Depends(require_token)]
-    app.include_router(habits.router, dependencies=protected)
-    app.include_router(checks.router, dependencies=protected)
+    # Cada endpoint de hábitos y checks pide el usuario con Depends(get_current_user)
+    app.include_router(auth.router)
+    app.include_router(habits.router)
+    app.include_router(checks.router)
 
     return app

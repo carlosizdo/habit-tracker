@@ -1,13 +1,13 @@
 """Dependencias de FastAPI compartidas por los routers."""
 
-import secrets
 from datetime import date
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import Settings
-from .models import Habit
+from .models import Habit, User
+from .security import decode_access_token
 from .storage import Store
 
 bearer = HTTPBearer(auto_error=False)
@@ -26,7 +26,7 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "desconocida"
 
 
-def _too_many(detail: str) -> HTTPException:
+def too_many(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         detail=detail,
@@ -34,31 +34,41 @@ def _too_many(detail: str) -> HTTPException:
     )
 
 
-def require_token(
+def unauthorized(detail: str = "Sesión no válida o caducada") -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def check_auth_failures(request: Request) -> str:
+    """Corta con 429 a la IP que acumula demasiados fallos. Devuelve la IP."""
+    ip = client_ip(request)
+    if request.app.state.auth_limiter.is_full(ip):
+        raise too_many("Demasiados intentos fallidos. Espera un minuto.")
+    return ip
+
+
+def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     settings: Settings = Depends(get_settings),
-) -> None:
-    ip = client_ip(request)
-    state = request.app.state
+    store: Store = Depends(get_store),
+) -> User:
+    ip = check_auth_failures(request)
 
-    # Demasiados tokens incorrectos desde esta IP: ni siquiera comprobamos el token
-    if state.auth_limiter.is_full(ip):
-        raise _too_many("Demasiados intentos con token incorrecto. Espera un minuto.")
+    token = credentials.credentials if credentials else None
+    user_id = decode_access_token(token, settings.jwt_secret) if token else None
+    user = store.get_user(user_id) if user_id else None
+    if user is None:
+        # Token ausente, mal firmado, caducado o de un usuario que ya no existe
+        request.app.state.auth_limiter.hit(ip)
+        raise unauthorized()
 
-    # compare_digest tarda lo mismo acierte o no: evita ataques por tiempo
-    if credentials is None or not secrets.compare_digest(
-        credentials.credentials, settings.api_token
-    ):
-        state.auth_limiter.hit(ip)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido o ausente",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    if not state.rate_limiter.hit(ip):
-        raise _too_many("Demasiadas peticiones. Espera un minuto.")
+    if not request.app.state.rate_limiter.hit(ip):
+        raise too_many("Demasiadas peticiones. Espera un minuto.")
+    return user
 
 
 def resolve_today(today: date | None, settings: Settings) -> date:
@@ -66,8 +76,13 @@ def resolve_today(today: date | None, settings: Settings) -> date:
     return today or settings.today()
 
 
-def get_habit_or_404(habit_id: str, store: Store = Depends(get_store)) -> Habit:
-    habit = store.get_habit(habit_id)
+def get_habit_or_404(
+    habit_id: str,
+    user: User = Depends(get_current_user),
+    store: Store = Depends(get_store),
+) -> Habit:
+    # 404 (y no 403) también si es de otro usuario: no revelamos que existe
+    habit = store.get_habit(user.id, habit_id)
     if habit is None:
         raise HTTPException(status_code=404, detail="Hábito no encontrado")
     return habit

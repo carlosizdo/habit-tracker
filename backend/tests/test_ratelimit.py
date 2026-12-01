@@ -5,8 +5,7 @@ from app.config import Settings
 from app.main import create_app
 from app.ratelimit import SlidingWindowLimiter
 
-TOKEN = "test-token"
-AUTH = {"Authorization": f"Bearer {TOKEN}"}
+SECRET = "secreto-de-test"
 
 
 class FakeClock:
@@ -59,31 +58,57 @@ def test_is_full_does_not_count_as_a_hit():
 @pytest.fixture
 def make_client(tmp_path):
     def _make(**limits):
-        settings = Settings(api_token=TOKEN, data_dir=tmp_path, **limits)
+        settings = Settings(jwt_secret=SECRET, data_dir=tmp_path, **limits)
         return TestClient(create_app(settings))
 
     return _make
 
 
+def register(client) -> dict:
+    r = client.post("/auth/register", json={"email": "ana@ejemplo.com", "password": "12345678"})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
 def test_too_many_requests_returns_429(make_client):
     client = make_client(rate_limit_per_minute=3)
+    auth = register(client)
     for _ in range(3):
-        assert client.get("/habits", headers=AUTH).status_code == 200
+        assert client.get("/habits", headers=auth).status_code == 200
 
-    r = client.get("/habits", headers=AUTH)
+    r = client.get("/habits", headers=auth)
     assert r.status_code == 429
     assert r.headers["Retry-After"] == "60"
 
 
 def test_repeated_bad_tokens_are_blocked_even_with_the_right_one(make_client):
     client = make_client(auth_failures_per_minute=2)
+    auth = register(client)
     bad = {"Authorization": "Bearer mal"}
     assert client.get("/habits", headers=bad).status_code == 401
     assert client.get("/habits", headers=bad).status_code == 401
 
     # Tras 2 fallos, esta IP queda bloqueada un minuto aunque acierte
     assert client.get("/habits", headers=bad).status_code == 429
-    assert client.get("/habits", headers=AUTH).status_code == 429
+    assert client.get("/habits", headers=auth).status_code == 429
+
+
+def test_repeated_bad_logins_are_blocked(make_client):
+    client = make_client(auth_failures_per_minute=2)
+    register(client)
+    wrong = {"email": "ana@ejemplo.com", "password": "incorrecta"}
+    right = {"email": "ana@ejemplo.com", "password": "12345678"}
+    assert client.post("/auth/login", json=wrong).status_code == 401
+    assert client.post("/auth/login", json=wrong).status_code == 401
+    assert client.post("/auth/login", json=right).status_code == 429
+
+
+def test_signups_are_limited(make_client):
+    client = make_client(signups_per_minute=2)
+    for i in range(2):
+        body = {"email": f"u{i}@ejemplo.com", "password": "12345678"}
+        assert client.post("/auth/register", json=body).status_code == 201
+    body = {"email": "u9@ejemplo.com", "password": "12345678"}
+    assert client.post("/auth/register", json=body).status_code == 429
 
 
 def test_health_is_not_rate_limited(make_client):
@@ -93,8 +118,13 @@ def test_health_is_not_rate_limited(make_client):
 
 
 def test_rate_limit_settings_from_env(monkeypatch):
-    monkeypatch.setenv("API_TOKEN", TOKEN)
+    monkeypatch.setenv("JWT_SECRET", SECRET)
     monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "120")
     monkeypatch.setenv("AUTH_FAILURES_PER_MINUTE", "5")
+    monkeypatch.setenv("SIGNUPS_PER_MINUTE", "3")
     s = Settings.from_env()
-    assert (s.rate_limit_per_minute, s.auth_failures_per_minute) == (120, 5)
+    assert (s.rate_limit_per_minute, s.auth_failures_per_minute, s.signups_per_minute) == (
+        120,
+        5,
+        3,
+    )
