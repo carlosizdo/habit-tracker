@@ -1,5 +1,7 @@
 # Habit Tracker
 
+[![CI](https://github.com/carlosizdo/habit-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosizdo/habit-tracker/actions/workflows/ci.yml)
+
 Tracker de hábitos sencillo: marca lo que hiciste hoy y sigue tu progreso día a día. Pensado para usarse desde el móvil: se instala en la pantalla de inicio como una app (PWA).
 
 ## Arquitectura
