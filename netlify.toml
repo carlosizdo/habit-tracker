@@ -9,6 +9,13 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
+    # CSP: solo se cargan scripts y estilos propios y solo se habla con la API.
+    # 'unsafe-inline' en estilos hace falta por los style="--habit-color:…" de las vistas
+    # (no hay scripts en línea, así que script-src no lo necesita).
+    # http://127.0.0.1:8000 permite probar la web publicada contra la API local.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://habit-tracker-api-tn2e.onrender.com http://127.0.0.1:8000; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
 
 # Netlify no reconoce la extensión .webmanifest: le damos el tipo correcto
 [[headers]]
