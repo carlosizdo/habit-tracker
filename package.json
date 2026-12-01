@@ -8,7 +8,8 @@
     "format:check": "prettier --check frontend tests vitest.config.js playwright.config.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
