@@ -53,3 +53,22 @@ export function errorState(err, { onRetry } = {}) {
   }
   return box;
 }
+
+/**
+ * Esqueleto de carga: `n` filas grises que imitan la lista mientras llegan los
+ * datos. Si tarda más de 4 s (Render despertando), CSS muestra un aviso.
+ * Devuelve HTML para meter dentro de un <ul>.
+ */
+export function skeleton(n = 3) {
+  const row = `
+    <li class="skeleton-item" aria-hidden="true">
+      <span class="sk-circle"></span>
+      <span class="sk-lines"><span></span><span></span></span>
+    </li>`;
+  return `
+    <li class="visually-hidden" role="status">Cargando…</li>
+    ${row.repeat(n)}
+    <li class="loading-note" role="status">
+      Despertando el servidor… La primera carga tras un rato sin uso puede tardar hasta un minuto.
+    </li>`;
+}

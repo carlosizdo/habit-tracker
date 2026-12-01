@@ -1,7 +1,7 @@
 // Vista "Hábitos": crear, editar, archivar y borrar.
 
 import { api } from '../api.js';
-import { errorState, escapeHtml, frequencyLabel, toast } from '../ui.js';
+import { errorState, escapeHtml, frequencyLabel, skeleton, toast } from '../ui.js';
 import { openHabitForm } from './habit-form.js';
 
 let showArchived = false;
@@ -15,7 +15,7 @@ export async function render(container, ctx, options = {}) {
         <span>Archivados</span>
       </label>
     </div>
-    <ul class="manage-list" id="manage-list"><li class="muted center">Cargando…</li></ul>
+    <ul class="manage-list" id="manage-list">${skeleton(3)}</ul>
   `;
 
   const list = container.querySelector('#manage-list');

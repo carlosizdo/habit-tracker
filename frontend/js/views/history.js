@@ -4,7 +4,7 @@
 import { api } from '../api.js';
 import * as dates from '../dates.js';
 import { heatmapStart, renderHeatmap } from '../heatmap.js';
-import { errorState, escapeHtml, frequencyLabel, plural } from '../ui.js';
+import { errorState, escapeHtml, frequencyLabel, plural, skeleton } from '../ui.js';
 
 const WEEKS = 26; // ~6 meses; cabe en el ancho de un móvil
 
@@ -14,7 +14,7 @@ function streakText(n, unit) {
 
 export async function render(container, ctx, options = {}) {
   const { signal } = options;
-  container.innerHTML = `<p class="muted center">Cargando…</p>`;
+  container.innerHTML = `<ul class="habit-list">${skeleton(3)}</ul>`;
 
   const today = dates.today();
   let habits, checks, stats;
