@@ -87,6 +87,18 @@ TEST_DATABASE_URL=postgresql://localhost/habits_test pytest
 | `DATA_DIR` | No | `data` | Carpeta de los JSON |
 | `CORS_ORIGINS` | No | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend permitidos, separados por comas |
 | `APP_TIMEZONE` | No | `Europe/Madrid` | Zona horaria para saber qué día es "hoy" |
+| `RATE_LIMIT_PER_MINUTE` | No | `60` | Peticiones por minuto e IP en las rutas protegidas |
+| `AUTH_FAILURES_PER_MINUTE` | No | `10` | Tokens incorrectos por minuto e IP; al superarlo, esa IP recibe 429 durante un minuto |
+
+#### Generar un token fuerte
+
+En producción usa un token largo y aleatorio (no `dev-token`):
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Guárdalo en tu gestor de contraseñas: va en `API_TOKEN` (Render) y en ⚙️ Ajustes de la app. No lo subas al repo.
 
 ### Frontend
 
