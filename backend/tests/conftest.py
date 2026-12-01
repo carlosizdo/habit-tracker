@@ -4,7 +4,8 @@ El fixture `store` hace que cada test que lo use se ejecute dos veces:
 con JsonStore y con PostgresStore. Así se comprueba que las dos
 implementaciones se comportan igual.
 
-Los tests de Postgres se saltan si no hay TEST_DATABASE_URL, por ejemplo:
+En local, los tests de Postgres se saltan si no hay TEST_DATABASE_URL
+(en CI fallan, para que nunca se salten sin darnos cuenta). Por ejemplo:
     TEST_DATABASE_URL=postgresql://localhost:5432/habits_test pytest
 ¡Ojo! Esa base de datos se vacía en cada test: no uses la de producción.
 """
@@ -25,6 +26,9 @@ def store(request, tmp_path):
         return
 
     if not PG_URL:
+        # En CI (GitHub define CI=true) es un error: allí siempre hay Postgres
+        if os.environ.get("CI"):
+            pytest.fail("TEST_DATABASE_URL no definida en CI")
         pytest.skip("TEST_DATABASE_URL no definida")
 
     from app.storage.postgres_store import PostgresStore
