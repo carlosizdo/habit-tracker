@@ -15,8 +15,8 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      - key: API_TOKEN          # token secreto que pegarás en la app
-        sync: false
+      - key: JWT_SECRET         # firma de las sesiones: Render genera uno aleatorio
+        generateValue: true
       - key: DATABASE_URL       # cadena de conexión de Neon
         sync: false
       - key: CORS_ORIGINS       # URL de tu web en Netlify
