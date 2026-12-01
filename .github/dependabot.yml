@@ -1,0 +1,42 @@
+# Dependabot abre un PR cuando hay actualizaciones de dependencias.
+# Cada PR pasa por el CI (lint + tests + E2E) antes de poder fusionarse.
+# Se agrupan las actualizaciones menores y de parche en un solo PR por
+# ecosistema para no llenar el repo de PRs.
+version: 2
+updates:
+  # Backend: requirements.txt y requirements-dev.txt
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      python-menores:
+        update-types: [minor, patch]
+
+  # Herramientas de desarrollo del frontend (Prettier, Vitest, Playwright…)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      npm-menores:
+        update-types: [minor, patch]
+
+  # Acciones usadas en .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: 'ci'
+    groups:
+      acciones:
+        patterns: ['*']
