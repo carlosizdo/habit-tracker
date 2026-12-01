@@ -3,8 +3,13 @@
 import { clearSession, getApiUrl, getSession } from './config.js';
 import { toast } from './ui.js';
 
-// El plan gratuito de Render duerme la API tras 15 min sin uso. Si una
-// petición tarda, avisamos (una sola vez) de que el servidor está despertando.
+// El plan gratuito de Render duerme la API tras 15 min sin uso y tarda hasta
+// ~50 s en despertar. Pasado TIMEOUT_MS abortamos con un mensaje claro en vez
+// de dejar la app esperando para siempre (p. ej. si se corta la red a medias).
+export const TIMEOUT_MS = 60_000;
+
+// Si una acción (guardar, marcar…) tarda, avisamos una vez con un aviso. Las
+// cargas (GET) ya lo muestran en su propio esqueleto de carga (ui.skeleton).
 const SLOW_MS = 4000;
 let wakeNoticeShown = false;
 
@@ -39,26 +44,35 @@ async function request(method, path, body, { auth = true } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const slowTimer = setTimeout(() => {
-    if (wakeNoticeShown) return;
+    if (wakeNoticeShown || method === 'GET') return;
     wakeNoticeShown = true;
-    toast('Despertando el servidor… la primera carga puede tardar hasta un minuto', 'info', 8000);
+    toast('Despertando el servidor… puede tardar hasta un minuto', 'info', 8000);
   }, SLOW_MS);
 
-  let res;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  let res, data;
   try {
     res = await fetch(getApiUrl().replace(/\/+$/, '') + path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
     });
+    // El timeout cubre también la lectura del cuerpo
+    data = res.status === 204 ? null : await res.json().catch(() => null);
   } catch {
+    if (controller.signal.aborted) {
+      throw new ApiError(0, 'El servidor no responde. Si llevaba un rato sin usarse, prueba de nuevo en un momento.');
+    }
     throw new ApiError(0, navigator.onLine ? 'No se pudo conectar con la API' : 'Sin conexión a internet');
   } finally {
     clearTimeout(slowTimer);
+    clearTimeout(timeout);
   }
 
   if (res.status === 204) return null;
-  const data = await res.json().catch(() => null);
 
   if (!res.ok) {
     if (res.status === 401 && auth) {
