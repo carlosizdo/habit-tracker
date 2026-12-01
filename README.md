@@ -1,22 +1,192 @@
 # Habit Tracker
 
+Tracker de hábitos para el móvil: marca lo que hiciste hoy y sigue tus rachas y tu progreso día a día.
+
+**[▶ Probar la demo en vivo](https://habitrackercarlos.netlify.app)** — un clic en «Probar demo», sin registrarte.
+
 [![CI](https://github.com/carlosizdo/habit-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosizdo/habit-tracker/actions/workflows/ci.yml)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 
-Tracker de hábitos sencillo: marca lo que hiciste hoy y sigue tu progreso día a día. Pensado para usarse desde el móvil: se instala en la pantalla de inicio como una app (PWA).
+<p align="center">
+  <img src="docs/screenshots/entrada.png" alt="Pantalla de entrada con el botón Probar demo" width="250">
+  <img src="docs/screenshots/hoy.png" alt="Vista Hoy: hábitos con checks y rachas" width="250">
+  <img src="docs/screenshots/historial.png" alt="Historial en modo oscuro con estadísticas y heatmap" width="250">
+</p>
 
-## Arquitectura
+> ⏱️ La API usa el plan gratuito de Render, que se duerme tras 15 minutos sin uso: la primera carga puede tardar hasta un minuto (la app lo avisa). Después va rápida.
 
-Todo funciona con planes gratuitos:
+## Qué hace
+
+- **Hoy:** marca cada hábito con un toque; puedes volver a días pasados si se te olvidó.
+- **Rachas y estadísticas:** racha actual y mejor racha (en días o en semanas, según el hábito) y % de cumplimiento de los últimos 7 y 30 días.
+- **Historial:** heatmap estilo GitHub de las últimas 26 semanas por hábito.
+- **Hábitos diarios o de X días por semana**, con emoji y color; se pueden editar, archivar y borrar.
+- **Cuentas de usuario** (email y contraseña) y **modo demo** con 6 semanas de datos de ejemplo.
+- **PWA:** se instala en la pantalla de inicio del móvil y abre sin conexión. Modo claro y oscuro.
+
+## Stack
 
 ```text
 Móvil / navegador ──► Frontend (Netlify) ──► API FastAPI (Render) ──► Postgres (Neon)
+     PWA                HTML + CSS + JS          Python 3.13             migraciones SQL
+                        sin framework            argon2 + JWT
 ```
 
-- **Frontend:** HTML + CSS + JavaScript sin framework, instalable como PWA.
-- **Backend:** Python + FastAPI.
-- **Datos:** Postgres en producción. En local y en los tests, ficheros JSON (no hace falta instalar nada).
+| Capa | Tecnología |
+|---|---|
+| Frontend | HTML, CSS y JavaScript con módulos ES, **sin framework ni paso de build**; service worker y manifest (PWA) |
+| Backend | Python 3.13, FastAPI, Pydantic v2, psycopg 3 con pool de conexiones |
+| Datos | PostgreSQL 17 (Neon) en producción; ficheros JSON en local y tests |
+| Seguridad | Contraseñas con argon2id, sesiones JWT, límite de peticiones por IP, CSP |
+| Calidad | pytest (154 tests, con JSON y con Postgres), Vitest, Playwright, ruff, Prettier, pre-commit |
+| CI/CD | GitHub Actions (lint + tests + E2E con Postgres 17); despliegue automático en Render y Netlify |
 
-> ⏱️ El plan gratuito de Render apaga la API tras 15 minutos sin uso. La primera vez que abras la app después de un rato tardará unos 30-60 segundos en responder; luego va rápida.
+Todo funciona con planes gratuitos.
+
+## Arrancar en local (2 minutos)
+
+Solo necesitas **Python 3.13+** (no hace falta Postgres ni Node para usar la app).
+
+**Terminal 1 — API:**
+
+```bash
+git clone https://github.com/carlosizdo/habit-tracker.git
+cd habit-tracker/backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+JWT_SECRET=secreto-local-cualquiera-de-32-bytes uvicorn app.main:create_app --factory --reload
+```
+
+**Terminal 2 — web** (desde la raíz del repo):
+
+```bash
+python3 scripts/serve_frontend.py
+```
+
+Abre **http://127.0.0.1:5500** y pulsa **Probar demo** (o crea una cuenta). En local los datos se guardan como JSON en `backend/data/`. La documentación interactiva de la API está en http://127.0.0.1:8000/docs.
+
+## Tests
+
+```bash
+# Backend: 154 tests (los de almacenamiento y API corren dos veces: con JSON y con Postgres)
+cd backend && pytest
+TEST_DATABASE_URL=postgresql://localhost/habits_test pytest   # incluye Postgres (¡se vacía en cada test!)
+
+# Frontend (desde la raíz; requiere Node 22+): unitarios y end-to-end
+npm install
+npm test           # Vitest: fechas en hora local, heatmap
+npm run test:e2e   # Playwright: crear cuenta → hábito → marcarlo → racha de 1 día; Probar demo
+
+# Calidad
+cd backend && ruff check . && ruff format --check .
+npm run format:check
+pre-commit install   # ruff antes de cada commit
+```
+
+El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con un servicio Postgres 17 para que **ningún test se salte**.
+
+## Decisiones técnicas
+
+**Una interfaz `Store` con dos implementaciones, probadas con los mismos tests.** La API solo conoce `Store` ([base.py](backend/app/storage/base.py)); `JsonStore` sirve para desarrollar sin instalar nada y `PostgresStore` para producción. Un fixture de pytest ejecuta cada test de almacenamiento y de la API con las dos, así que no pueden comportarse distinto. Al hacerlo apareció un bug real: Postgres devolvía las fechas en la zona de la sesión y JSON en UTC.
+
+**El aislamiento entre usuarios vive en el `Store`, no en los endpoints.** Todos los métodos de hábitos y checks reciben `user_id` y filtran por él (los checks, por el dueño de su hábito con un `JOIN`), así un endpoint nuevo no puede olvidarlo. Pedir un hábito ajeno devuelve **404 y no 403**, para no revelar que existe. Hay tests de las 7 operaciones posibles sobre un hábito de otro usuario.
+
+**Escritura JSON atómica.** `JsonStore` escribe en un fichero temporal, hace `fsync` y lo renombra con `os.replace()`, que es atómico: si el proceso muere a mitad, el JSON anterior sigue intacto. Un `threading.Lock` evita que dos peticiones lean y escriban a la vez.
+
+**Contraseñas y login de tiempo constante.** argon2id (lo que recomienda OWASP). Si el email no existe, se verifica igualmente contra un hash ficticio, y el mensaje de error es el mismo: medir el tiempo de respuesta no revela qué emails están registrados. Tras 10 intentos fallidos por minuto, la IP recibe 429 aunque luego acierte.
+
+**Upsert con `ON CONFLICT`.** La clave primaria `(habit_id, date)` garantiza un único check por día, y `INSERT … ON CONFLICT DO UPDATE` lo crea o lo reemplaza en una sola consulta, sin carreras entre "leer y luego escribir".
+
+**Migraciones SQL versionadas.** Ficheros `migrations/NNNN_nombre.sql` y una tabla `schema_version`. Las pendientes se aplican al arrancar **en una sola transacción** con `pg_advisory_xact_lock`: si una falla no se aplica ninguna, y dos arranques simultáneos no se pisan. La `0001` adopta las tablas que ya existían en producción sin perder datos.
+
+**Compatibilidad con el pooler de Neon.** Neon puede pasar por PgBouncer, que no admite *prepared statements* ni locks de sesión. Por eso el pool usa `prepare_threshold=None` y las migraciones un lock de **transacción**; además `check_connection` valida las conexiones que Neon cierra por inactividad.
+
+**Fechas en hora local.** `Date.toISOString()` trabaja en UTC: a las 00:30 en España todavía diría "ayer". El frontend formatea las fechas a mano en hora local ([dates.js](frontend/js/dates.js), con tests del caso de medianoche y del cambio de hora) y el backend calcula "hoy" y el primer día de cada hábito en `APP_TIMEZONE`.
+
+**Service worker *network first*.** Con conexión siempre se carga la última versión desplegada; sin conexión, la copia en caché. Las llamadas a la API (otro dominio) no pasan por la caché.
+
+**Actualización optimista.** Al marcar un hábito el cambio se ve al instante y solo se hacen 2 peticiones (guardar el check y refrescar las rachas); si falla, se deshace. Todas las peticiones tienen un timeout de 60 s con un mensaje claro, pensado para cuando Render está despertando.
+
+**Demo sin cuenta compartida.** Cada clic en «Probar demo» crea un usuario temporal propio con datos sembrados, así nadie estropea la demo de otro. Se borran solos a las 24 h y no se puede entrar en ellos con contraseña.
+
+**Accesibilidad.** Lighthouse da 100 en accesibilidad, buenas prácticas y rendimiento en todas las vistas (también en modo oscuro). Se puede usar entero con teclado; los avisos se anuncian a los lectores de pantalla.
+
+## Despliegue (gratis)
+
+El repo ya incluye la configuración: [`render.yaml`](render.yaml) para la API y [`netlify.toml`](netlify.toml) para la web (con cabeceras de seguridad y CSP).
+
+1. **Neon (Postgres).** Crea un proyecto (región *Frankfurt*, Postgres 17) y copia la cadena de conexión desde **Connect** (`postgresql://…?sslmode=require`; vale la del pooler). No hay que crear tablas: las crean las migraciones.
+2. **Render (API).** *New → Blueprint* y elige el repo: lee `render.yaml`. Rellena:
+   - `DATABASE_URL`: la cadena de Neon.
+   - `CORS_ORIGINS`: la URL de tu web en Netlify (con o sin `https://`).
+   - `JWT_SECRET` se genera solo. Las migraciones se aplican al arrancar.
+3. **Netlify (web).** *Add new project → Import from Git* y elige el repo (publica `frontend/`, según `netlify.toml`). En *Project configuration → Visitor access*, pon la visibilidad en **Public**.
+4. **Apunta la web a tu API.** Cambia `PRODUCTION_API_URL` en [`frontend/js/config.js`](frontend/js/config.js) y la URL de `connect-src` en la CSP de `netlify.toml` por la URL de tu servicio de Render.
+
+Cada push a `main` vuelve a desplegar la API y la web.
+
+<details>
+<summary><strong>Variables de entorno de la API</strong></summary>
+
+| Variable | Obligatoria | Por defecto | Para qué |
+|---|---|---|---|
+| `JWT_SECRET` | Sí | — | Firma las sesiones (JWT). Larga y aleatoria: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Si cambia, todas las sesiones caducan |
+| `DATABASE_URL` | No | — | Conexión a Postgres. Si no está, se usan ficheros JSON |
+| `CORS_ORIGINS` | No | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend permitidos, separados por comas |
+| `APP_TIMEZONE` | No | `Europe/Madrid` | Zona horaria para saber qué día es "hoy" |
+| `JWT_EXPIRE_DAYS` | No | `30` | Días que dura una sesión |
+| `DATA_DIR` | No | `data` | Carpeta de los JSON |
+| `RATE_LIMIT_PER_MINUTE` | No | `60` | Peticiones por minuto e IP en las rutas protegidas |
+| `AUTH_FAILURES_PER_MINUTE` | No | `10` | Logins o sesiones fallidas por minuto e IP; al superarlo, 429 durante un minuto |
+| `SIGNUPS_PER_MINUTE` | No | `5` | Registros y demos nuevas por minuto e IP |
+
+</details>
+
+<details>
+<summary><strong>Migrar desde la versión sin usuarios</strong></summary>
+
+Los hábitos creados antes de existir las cuentas no tienen dueño (nadie los ve). Regístrate en la app y asígnatelos:
+
+```bash
+cd backend
+DATABASE_URL='postgresql://…' python -m app.manage claim-habits --email tu@email.com
+```
+
+Las migraciones también se pueden aplicar a mano: `DATABASE_URL='postgresql://…' python -m app.storage.migrate`.
+
+</details>
+
+## API
+
+Las rutas de hábitos, checks y estadísticas necesitan `Authorization: Bearer <access_token>`. Documentación interactiva en `/docs`.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| POST | `/auth/register` | Crea una cuenta `{"email", "password"}` (mínimo 8 caracteres) y devuelve el token |
+| POST | `/auth/login` | Inicia sesión y devuelve `access_token` |
+| POST | `/auth/demo` | Crea un usuario demo temporal (24 h) con 6 semanas de datos |
+| GET | `/auth/me` | Usuario de la sesión actual |
+| GET | `/habits?include_archived=false` | Lista tus hábitos |
+| POST | `/habits` | Crea un hábito |
+| GET · PATCH · DELETE | `/habits/{id}` | Ver, editar (solo los campos enviados) o borrar un hábito y sus checks |
+| POST | `/habits/{id}/archive` · `/unarchive` | Archivar o restaurar |
+| GET | `/checks?start=&end=&habit_id=` | Lista checks (filtros opcionales) |
+| PUT | `/checks/{habit_id}/{YYYY-MM-DD}` | Marca o desmarca un día: `{"done": true}` |
+| GET | `/stats?today=` · `/habits/{id}/stats` | Rachas y porcentajes |
+| GET | `/health` | Comprueba que la API está viva |
+
+```json
+{ "name": "Ir al gimnasio", "emoji": "💪", "color": "#3b82f6", "frequency": { "type": "weekly", "times_per_week": 3 } }
+```
+
+**Cómo se calculan las estadísticas:**
+
+- **Diarios:** la racha son días seguidos cumplidos. **Semanales (X días/semana):** semanas seguidas (de lunes a domingo) con al menos X días marcados.
+- Si hoy (o esta semana) aún no está cumplido, la racha **no se rompe** hasta que acabe el día (o la semana).
+- **% últimos 7 / 30 días:** días hechos frente a los esperados, sin contar días anteriores al inicio del hábito. Máximo 100 %.
 
 ## Estructura
 
@@ -24,179 +194,36 @@ Móvil / navegador ──► Frontend (Netlify) ──► API FastAPI (Render) �
 habit-tracker/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py          # create_app(): CORS, límites, routers
-│   │   ├── config.py        # Variables de entorno
-│   │   ├── deps.py          # Dependencias: usuario actual (JWT), store, 404
-│   │   ├── security.py      # Contraseñas (argon2) y tokens (JWT)
-│   │   ├── demo.py          # Datos de ejemplo del modo demo
-│   │   ├── manage.py        # Comandos (claim-habits)
-│   │   ├── models.py        # Modelos Pydantic: Habit, Check, HabitStats
-│   │   ├── stats.py         # Rachas y porcentajes (funciones puras)
-│   │   ├── routers/         # Endpoints de hábitos y checks
-│   │   └── storage/
-│   │       ├── migrate.py         # Migraciones SQL versionadas
-│   │       ├── migrations/        # 0001_initial.sql, 0002_users.sql…
-│   │       ├── base.py            # Interfaz Store
-│   │       ├── json_store.py      # Ficheros JSON (local)
-│   │       └── postgres_store.py  # Postgres (producción)
-│   └── tests/
-├── frontend/                # Web estática (ver más abajo)
-├── scripts/
-│   ├── serve_frontend.py    # Servidor local sin caché
-│   └── make_icons.py        # Genera los iconos de la PWA
-├── render.yaml              # Despliegue de la API en Render
-└── netlify.toml             # Despliegue del frontend en Netlify
+│   │   ├── main.py            # create_app(): CORS, límites de peticiones, routers
+│   │   ├── config.py          # Variables de entorno
+│   │   ├── deps.py            # Usuario actual (JWT), store, 404
+│   │   ├── security.py        # argon2 y JWT
+│   │   ├── ratelimit.py       # Límite por IP (ventana deslizante)
+│   │   ├── models.py          # Modelos Pydantic
+│   │   ├── stats.py           # Rachas y porcentajes (funciones puras)
+│   │   ├── demo.py            # Datos del modo demo
+│   │   ├── manage.py          # Comandos (claim-habits)
+│   │   ├── routers/           # auth, habits, checks
+│   │   └── storage/           # Interfaz Store, JsonStore, PostgresStore, migraciones
+│   └── tests/                 # pytest
+├── frontend/                  # Web estática publicada en Netlify
+│   ├── index.html · manifest.webmanifest · sw.js · icons/ · css/
+│   └── js/                    # app, api, auth, config, dates, heatmap, install, ui, views/
+├── tests/
+│   ├── frontend/              # Vitest
+│   └── e2e/                   # Playwright
+├── scripts/                   # Servidor local sin caché, iconos y capturas del README
+├── docs/screenshots/          # Capturas (npm run screenshots)
+├── render.yaml · netlify.toml # Despliegue
+└── .github/workflows/ci.yml   # CI
 ```
 
-## Desarrollo local
+## Próximos pasos
 
-### Backend
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-pytest            # ejecuta los tests
-```
-
-Arrancar la API (con el entorno virtual activado):
-
-```bash
-export JWT_SECRET=secreto-local-de-desarrollo-de-32-bytes   # cualquiera en local
-uvicorn app.main:create_app --factory --reload
-```
-
-- API: http://127.0.0.1:8000
-- Documentación interactiva: http://127.0.0.1:8000/docs (crea una cuenta con `POST /auth/register` o `POST /auth/demo`, copia `access_token` y pégalo en **Authorize**)
-
-Sin `DATABASE_URL`, los datos se guardan en `backend/data/` como JSON (ignorado por git).
-
-#### Tests con Postgres
-
-Los tests de almacenamiento y de la API se ejecutan **dos veces**: con JSON y con Postgres. Los de Postgres se saltan si no defines `TEST_DATABASE_URL`:
-
-```bash
-createdb habits_test
-TEST_DATABASE_URL=postgresql://localhost/habits_test pytest
-```
-
-⚠️ Esa base de datos se vacía en cada test: nunca pongas ahí la de producción.
-
-#### Variables de entorno
-
-| Variable | Obligatoria | Por defecto | Para qué |
-|---|---|---|---|
-| `JWT_SECRET` | Sí | — | Clave que firma las sesiones (JWT). Larga y aleatoria; si cambia, todas las sesiones caducan |
-| `JWT_EXPIRE_DAYS` | No | `30` | Días que dura una sesión |
-| `SIGNUPS_PER_MINUTE` | No | `5` | Registros y demos nuevas por minuto e IP |
-| `DATABASE_URL` | No | — | Conexión a Postgres. Si no está, se usan ficheros JSON |
-| `DATA_DIR` | No | `data` | Carpeta de los JSON |
-| `CORS_ORIGINS` | No | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend permitidos, separados por comas |
-| `APP_TIMEZONE` | No | `Europe/Madrid` | Zona horaria para saber qué día es "hoy" |
-| `RATE_LIMIT_PER_MINUTE` | No | `60` | Peticiones por minuto e IP en las rutas protegidas |
-| `AUTH_FAILURES_PER_MINUTE` | No | `10` | Logins o sesiones fallidas por minuto e IP; al superarlo, esa IP recibe 429 durante un minuto |
-
-#### Generar un secreto fuerte
-
-En Render, `JWT_SECRET` se genera solo (`generateValue` en `render.yaml`). Si lo defines a mano, usa uno largo y aleatorio:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-No lo subas al repo ni lo compartas: quien lo tenga puede firmar sesiones de cualquier usuario.
-
-### Frontend
-
-Es una web estática (HTML + CSS + JS con módulos ES), sin paso de build. Con la API arrancada, en otra terminal:
-
-```bash
-python3 scripts/serve_frontend.py
-```
-
-Es un servidor estático sin caché, para que al editar siempre veas la última versión del CSS y el JS. Abre http://127.0.0.1:5500. Pulsa **Probar demo** o crea una cuenta. En local la web usa la API de `http://127.0.0.1:8000` (se puede cambiar en **Servidor**).
-
-```text
-frontend/
-├── index.html          # Estructura, pestañas y diálogos
-├── manifest.webmanifest  # PWA: nombre, iconos, colores
-├── sw.js               # Service worker: caché para abrir sin conexión
-├── icons/              # Iconos PNG (generados con scripts/make_icons.py)
-├── css/styles.css      # Estilos mobile-first, modo claro/oscuro
-└── js/
-    ├── app.js          # Navegación por pestañas y ajustes
-    ├── api.js          # Cliente de la API (fetch + sesión)
-    ├── auth.js         # Pantalla de entrada: demo, login y registro
-    ├── config.js       # URL de la API y sesión (localStorage)
-    ├── dates.js        # Fechas en hora local
-    ├── heatmap.js      # Heatmap estilo GitHub (semanas x días)
-    ├── install.js      # Registro del service worker y botón "Instalar app"
-    ├── ui.js           # Utilidades: avisos, escapado de HTML, etiquetas
-    └── views/
-        ├── today.js       # Vista Hoy: marcar hábitos y navegar por días
-        ├── habits.js      # Crear, editar, archivar y borrar
-        ├── habit-form.js  # Diálogo del formulario de hábito
-        └── history.js     # Historial: estadísticas y heatmap de 26 semanas
-```
-
-### PWA (instalar en el móvil)
-
-- **Android (Chrome):** abre la web, ve a ⚙️ Ajustes y pulsa **📲 Instalar app** (o menú ⋮ → *Instalar app*).
-- **iPhone (Safari):** botón **Compartir** → **Añadir a pantalla de inicio**.
-
-El service worker usa *network first*: con conexión siempre carga la última versión; sin conexión abre la copia guardada. Si añades ficheros nuevos al frontend, inclúyelos en `SHELL` dentro de `sw.js` y sube `VERSION`.
-
-Los iconos se generan sin dependencias con:
-
-```bash
-python3 scripts/make_icons.py
-```
-
-## API
-
-Todas las rutas salvo `/health` y `/auth/*` (excepto `/auth/me`) necesitan la cabecera `Authorization: Bearer <access_token>`. Cada usuario solo ve sus hábitos: los de otro devuelven 404.
-
-| Método | Ruta | Qué hace |
-|---|---|---|
-| GET | `/health` | Comprueba que la API está viva |
-| POST | `/auth/register` | Crea una cuenta: `{"email", "password"}` (mínimo 8 caracteres) |
-| POST | `/auth/login` | Inicia sesión y devuelve `access_token` |
-| POST | `/auth/demo` | Crea un usuario demo temporal (24 h) con 6 semanas de datos |
-| GET | `/auth/me` | Usuario de la sesión actual |
-| GET | `/habits?include_archived=false` | Lista los hábitos |
-| POST | `/habits` | Crea un hábito |
-| GET | `/habits/{id}` | Devuelve un hábito |
-| PATCH | `/habits/{id}` | Edita un hábito (solo los campos enviados) |
-| POST | `/habits/{id}/archive` | Archiva un hábito |
-| POST | `/habits/{id}/unarchive` | Desarchiva un hábito |
-| DELETE | `/habits/{id}` | Borra un hábito y sus checks |
-| GET | `/checks?start=&end=&habit_id=` | Lista checks (filtros opcionales) |
-| PUT | `/checks/{habit_id}/{YYYY-MM-DD}` | Marca o desmarca un día: `{"done": true}` |
-| GET | `/habits/{id}/stats?today=` | Rachas y porcentajes de un hábito |
-| GET | `/stats?today=` | Estadísticas de todos los hábitos activos |
-
-Ejemplo de hábito:
-
-```json
-{
-  "name": "Ir al gimnasio",
-  "emoji": "💪",
-  "color": "#3b82f6",
-  "frequency": { "type": "weekly", "times_per_week": 3 }
-}
-```
-
-### Cómo se calculan las estadísticas
-
-- **Hábitos diarios:** la racha son días seguidos cumplidos.
-- **Hábitos semanales (X días/semana):** la racha son semanas seguidas (lunes a domingo) con al menos X días marcados.
-- Si hoy (o esta semana) aún no está cumplido, la racha **no se rompe** hasta que termine el día (o la semana).
-- **% últimos 7 / 30 días:** días hechos frente a los esperados, sin contar días anteriores al inicio del hábito. Máximo 100 %.
-
-## Despliegue (gratis)
-
-> 🚧 La guía paso a paso (Neon → Render → Netlify) se completará al desplegar.
+- Recordatorios con notificaciones push (Web Push desde el service worker).
+- Recuperar la contraseña por email y tokens de refresco en lugar de sesiones de 30 días.
+- Exportar e importar los datos (CSV / JSON).
+- Reordenar hábitos arrastrando y añadir una nota opcional a cada día.
 
 ## Licencia
 
