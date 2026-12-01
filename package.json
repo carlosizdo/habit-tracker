@@ -1,12 +1,19 @@
 {
   "name": "habit-tracker-dev",
   "private": true,
+  "type": "module",
   "description": "Herramientas de desarrollo del frontend (no hay paso de build: la web se sirve tal cual)",
   "scripts": {
-    "format": "prettier --write frontend",
-    "format:check": "prettier --check frontend"
+    "format": "prettier --write frontend tests vitest.config.js playwright.config.js",
+    "format:check": "prettier --check frontend tests vitest.config.js playwright.config.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "prettier": "3.10.1"
+    "@playwright/test": "1.65.1",
+    "jsdom": "29.1.1",
+    "prettier": "3.10.1",
+    "vitest": "4.1.12"
   }
 }
