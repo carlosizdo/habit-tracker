@@ -21,11 +21,15 @@ export async function render(container, ctx, options = {}) {
   const list = container.querySelector('#manage-list');
   let habits = [];
 
+  const { signal } = options;
+
   async function load() {
     try {
       habits = await api.listHabits(true);
+      if (signal?.aborted) return; // cambiaste de pestaña mientras cargaba
       paint();
     } catch (err) {
+      if (signal?.aborted) return;
       list.replaceChildren(errorState(err, { onRetry: load }));
     }
   }
@@ -108,5 +112,5 @@ export async function render(container, ctx, options = {}) {
   });
 
   await load();
-  if (options.create) create();
+  if (options.create && !signal?.aborted) create();
 }

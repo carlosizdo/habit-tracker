@@ -34,7 +34,16 @@ function currentTab() {
   return tab in VIEWS ? tab : 'hoy';
 }
 
+// Cada render cancela el anterior. Las vistas reciben `signal` y, tras cada
+// await, comprueban `signal.aborted` antes de tocar el DOM: así una respuesta
+// lenta de una pestaña que ya dejaste no pisa la vista nueva.
+let currentRender = null;
+
 async function render() {
+  currentRender?.abort();
+  const controller = new AbortController();
+  currentRender = controller;
+
   const tab = currentTab();
   const { title, module } = VIEWS[tab];
   titleEl.textContent = title;
@@ -47,7 +56,7 @@ async function render() {
   const options = pendingOptions;
   pendingOptions = {};
   viewEl.replaceChildren();
-  await module.render(viewEl, ctx, options);
+  await module.render(viewEl, ctx, { ...options, signal: controller.signal });
 }
 
 // ---------- diálogos ----------

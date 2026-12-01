@@ -12,7 +12,8 @@ function streakText(n, unit) {
   return unit === 'days' ? plural(n, 'día', 'días') : plural(n, 'semana', 'semanas');
 }
 
-export async function render(container, ctx) {
+export async function render(container, ctx, options = {}) {
+  const { signal } = options;
   container.innerHTML = `<p class="muted center">Cargando…</p>`;
 
   const today = dates.today();
@@ -24,9 +25,13 @@ export async function render(container, ctx) {
       api.allStats(dates.toISO(today)),
     ]);
   } catch (err) {
-    container.replaceChildren(errorState(err, { onRetry: () => render(container, ctx) }));
+    if (signal?.aborted) return;
+    container.replaceChildren(errorState(err, { onRetry: () => render(container, ctx, options) }));
     return;
   }
+
+  // Si mientras esperábamos cambiaste de pestaña, #view ya es de otra vista
+  if (signal?.aborted) return;
 
   if (habits.length === 0) {
     container.innerHTML = `

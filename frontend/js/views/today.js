@@ -7,7 +7,7 @@ import { errorState, escapeHtml, frequencyLabel, streakLabel, toast } from '../u
 
 let selected = dates.today();
 
-export async function render(container, ctx) {
+export async function render(container, ctx, { signal } = {}) {
   // Si la app se quedó abierta de un día para otro, no dejamos "selected" en el futuro
   if (selected > dates.today()) selected = dates.today();
 
@@ -56,11 +56,13 @@ export async function render(container, ctx) {
   async function load() {
     const id = ++loadId;
     paintNav();
+    // Respuesta obsoleta: cambiaste de día (loadId) o de pestaña (signal)
+    const stale = () => id !== loadId || signal?.aborted;
     try {
       const data = await fetchData();
-      if (id === loadId) paint(data); // ignora respuestas de días ya abandonados
+      if (!stale()) paint(data);
     } catch (err) {
-      if (id !== loadId) return;
+      if (stale()) return;
       summary.replaceChildren();
       list.replaceChildren(errorState(err, { onRetry: load }));
     }
