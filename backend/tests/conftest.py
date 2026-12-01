@@ -19,17 +19,22 @@ from app.storage import JsonStore
 PG_URL = os.environ.get("TEST_DATABASE_URL")
 
 
+def require_postgres() -> None:
+    """Salta el test si no hay Postgres (en local) o falla (en CI)."""
+    if not PG_URL:
+        # En CI (GitHub define CI=true) es un error: allí siempre hay Postgres
+        if os.environ.get("CI"):
+            pytest.fail("TEST_DATABASE_URL no definida en CI")
+        pytest.skip("TEST_DATABASE_URL no definida")
+
+
 @pytest.fixture(params=["json", "postgres"])
 def store(request, tmp_path):
     if request.param == "json":
         yield JsonStore(tmp_path)
         return
 
-    if not PG_URL:
-        # En CI (GitHub define CI=true) es un error: allí siempre hay Postgres
-        if os.environ.get("CI"):
-            pytest.fail("TEST_DATABASE_URL no definida en CI")
-        pytest.skip("TEST_DATABASE_URL no definida")
+    require_postgres()
 
     from app.storage.postgres_store import PostgresStore
 

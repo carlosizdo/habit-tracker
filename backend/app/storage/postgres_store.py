@@ -2,9 +2,8 @@
 
 - Usa un pool de conexiones (psycopg_pool) para no abrir una conexión nueva
   en cada petición.
-- Las tablas se crean al arrancar si no existen (CREATE TABLE IF NOT EXISTS).
-  Para un proyecto pequeño basta; en uno grande usarías migraciones (Alembic).
-- ON DELETE CASCADE: al borrar un hábito, Postgres borra sus checks.
+- Al arrancar aplica las migraciones pendientes (migrate.py y la carpeta
+  migrations/), que definen las tablas.
 - La clave primaria (habit_id, date) garantiza un solo check por día, y
   ON CONFLICT ... DO UPDATE lo reemplaza (un "upsert").
 """
@@ -16,28 +15,7 @@ from psycopg_pool import ConnectionPool
 
 from ..models import Check, Frequency, Habit
 from .base import Store
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS habits (
-    id              TEXT PRIMARY KEY,
-    name            TEXT NOT NULL,
-    emoji           TEXT,
-    color           TEXT NOT NULL,
-    frequency_type  TEXT NOT NULL CHECK (frequency_type IN ('daily', 'weekly')),
-    times_per_week  SMALLINT CHECK (times_per_week BETWEEN 1 AND 7),
-    created_at      TIMESTAMPTZ NOT NULL,
-    archived        BOOLEAN NOT NULL DEFAULT FALSE
-);
-
-CREATE TABLE IF NOT EXISTS checks (
-    habit_id  TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
-    date      DATE NOT NULL,
-    done      BOOLEAN NOT NULL,
-    PRIMARY KEY (habit_id, date)
-);
-
-CREATE INDEX IF NOT EXISTS checks_date_idx ON checks (date);
-"""
+from .migrate import migrate
 
 HABIT_COLUMNS = "id, name, emoji, color, frequency_type, times_per_week, created_at, archived"
 
@@ -70,7 +48,7 @@ class PostgresStore(Store):
             open=True,
         )
         with self.pool.connection() as conn:
-            conn.execute(SCHEMA)
+            migrate(conn)
 
     def close(self) -> None:
         self.pool.close()
