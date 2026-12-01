@@ -160,11 +160,16 @@ def test_today_defaults_to_configured_timezone(tmp_path):
 def test_cors_origin_is_normalized(monkeypatch, raw):
     monkeypatch.setenv("API_TOKEN", TOKEN)
     monkeypatch.setenv("CORS_ORIGINS", f"{raw},http://localhost:5500")
-    assert Settings.from_env().cors_origins == ["https://habits.example.app", "http://localhost:5500"]
+    assert Settings.from_env().cors_origins == [
+        "https://habits.example.app",
+        "http://localhost:5500",
+    ]
 
 
 def test_cors_preflight_allows_frontend(tmp_path):
-    settings = Settings(api_token=TOKEN, data_dir=tmp_path, cors_origins=["https://habits.example.app"])
+    settings = Settings(
+        api_token=TOKEN, data_dir=tmp_path, cors_origins=["https://habits.example.app"]
+    )
     r = TestClient(create_app(settings)).options(
         "/habits",
         headers={
