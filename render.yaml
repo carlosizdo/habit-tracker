@@ -14,6 +14,14 @@ services:
     startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
     healthCheckPath: /health
     autoDeploy: true
+    # Solo despliega si cambia la API: los cambios en frontend/, docs o tests
+    # no la afectan y así no se gastan minutos de build del plan gratuito
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
+      ignoredPaths:
+        - backend/tests/**
     envVars:
       - key: JWT_SECRET         # firma de las sesiones: Render genera uno aleatorio
         generateValue: true
