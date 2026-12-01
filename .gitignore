@@ -21,5 +21,9 @@ backend/data/*.json
 .vscode/
 .idea/
 
+# Node (solo herramientas de desarrollo)
+node_modules
+node_modules/
+
 # Netlify
 .netlify/

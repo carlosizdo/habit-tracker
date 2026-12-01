@@ -1,0 +1,12 @@
+{
+  "name": "habit-tracker-dev",
+  "private": true,
+  "description": "Herramientas de desarrollo del frontend (no hay paso de build: la web se sirve tal cual)",
+  "scripts": {
+    "format": "prettier --write frontend",
+    "format:check": "prettier --check frontend"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}
