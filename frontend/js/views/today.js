@@ -98,7 +98,8 @@ export async function render(container, ctx, { signal } = {}) {
     summary.innerHTML = `
       <div class="summary">
         <span><strong>${done}</strong> de ${habits.length} hechos</span>
-        <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"
+          aria-label="${done} de ${habits.length} hábitos hechos ${dates.isSameDay(selected, dates.today()) ? 'hoy' : 'el ' + dates.formatLong(selected)}">
           <div style="width:${pct}%"></div>
         </div>
       </div>`;

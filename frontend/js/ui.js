@@ -19,6 +19,8 @@ export function toast(message, type = 'info', duration = 2600) {
   const area = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = `toast ${type}`;
+  // La zona de avisos es aria-live="polite"; los errores interrumpen (role=alert)
+  if (type === 'error') el.setAttribute('role', 'alert');
   el.textContent = message;
   area.append(el);
   setTimeout(() => el.classList.add('hide'), duration);
