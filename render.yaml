@@ -9,7 +9,9 @@ services:
     region: frankfurt         # cerca de España y de la base de datos de Neon
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT
+    # --proxy-headers: Render está detrás de un proxy; así uvicorn toma la IP real
+    # del cliente de X-Forwarded-For (la usa el límite de peticiones por IP)
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
     healthCheckPath: /health
     autoDeploy: true
     envVars:
