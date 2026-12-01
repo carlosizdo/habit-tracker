@@ -96,6 +96,8 @@ window.addEventListener('auth:expired', () => {
 function showApp() {
   const session = getSession();
   document.body.classList.remove('signed-out');
+  document.getElementById('auth-screen').hidden = true;
+  viewEl.hidden = false;
   demoBanner.hidden = !session?.isDemo;
   render();
 }

@@ -89,6 +89,9 @@ export function setupAuthScreen(callback) {
 /** Muestra la pantalla de entrada; `options.mode` = 'login' | 'register'. */
 export function showAuthScreen({ message = '', mode: initialMode } = {}) {
   document.body.classList.add('signed-out');
+  // Solo un <main> visible a la vez (lectores de pantalla y "saltar al contenido")
+  document.getElementById('auth-screen').hidden = false;
+  document.getElementById('view').hidden = true;
   if (initialMode) setMode(initialMode);
   showError(message);
 }
