@@ -7,8 +7,11 @@
   --text: #15181e;
   --muted: #646b78;
   --border: #dfe2e7;
-  --primary: #16a34a;
+  /* #15803d: el texto blanco encima cumple contraste AA (5:1) */
+  --primary: #15803d;
   --primary-text: #ffffff;
+  /* Enlaces: más oscuro para cumplir 4,5:1 también sobre el aviso amarillo de la demo */
+  --link: #166534;
   --danger: #dc2626;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.04);
   --radius: 14px;
@@ -26,6 +29,7 @@
     --border: #2c313a;
     --primary: #22c55e;
     --primary-text: #06240f;
+    --link: #4ade80;
     --danger: #f87171;
     --shadow: none;
     color-scheme: dark;
@@ -194,7 +198,7 @@ select {
   margin: -4px auto 8px;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--link);
   font-weight: 600;
   cursor: pointer;
 }
