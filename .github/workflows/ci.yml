@@ -62,7 +62,7 @@ jobs:
         run: pytest -q -rs
 
   frontend:
-    name: Frontend (Prettier)
+    name: Frontend (Prettier + Vitest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,3 +77,40 @@ jobs:
 
       - name: Formato (prettier --check)
         run: npm run format:check
+
+      - name: Tests unitarios (Vitest)
+        run: npm test
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar backend y herramientas
+        run: |
+          pip install -r backend/requirements.txt
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Tests E2E
+        run: npm run test:e2e
+
+      - name: Guardar trazas si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
