@@ -24,13 +24,18 @@ Móvil / navegador ──► Frontend (Netlify) ──► API FastAPI (Render) �
 habit-tracker/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py          # create_app(): CORS, token, routers
+│   │   ├── main.py          # create_app(): CORS, límites, routers
 │   │   ├── config.py        # Variables de entorno
-│   │   ├── deps.py          # Dependencias: token, store, 404
+│   │   ├── deps.py          # Dependencias: usuario actual (JWT), store, 404
+│   │   ├── security.py      # Contraseñas (argon2) y tokens (JWT)
+│   │   ├── demo.py          # Datos de ejemplo del modo demo
+│   │   ├── manage.py        # Comandos (claim-habits)
 │   │   ├── models.py        # Modelos Pydantic: Habit, Check, HabitStats
 │   │   ├── stats.py         # Rachas y porcentajes (funciones puras)
 │   │   ├── routers/         # Endpoints de hábitos y checks
 │   │   └── storage/
+│   │       ├── migrate.py         # Migraciones SQL versionadas
+│   │       ├── migrations/        # 0001_initial.sql, 0002_users.sql…
 │   │       ├── base.py            # Interfaz Store
 │   │       ├── json_store.py      # Ficheros JSON (local)
 │   │       └── postgres_store.py  # Postgres (producción)
@@ -58,12 +63,12 @@ pytest            # ejecuta los tests
 Arrancar la API (con el entorno virtual activado):
 
 ```bash
-export API_TOKEN=dev-token        # cualquier valor en local
+export JWT_SECRET=secreto-local-de-desarrollo-de-32-bytes   # cualquiera en local
 uvicorn app.main:create_app --factory --reload
 ```
 
 - API: http://127.0.0.1:8000
-- Documentación interactiva: http://127.0.0.1:8000/docs (pulsa **Authorize** y pega el token)
+- Documentación interactiva: http://127.0.0.1:8000/docs (crea una cuenta con `POST /auth/register` o `POST /auth/demo`, copia `access_token` y pégalo en **Authorize**)
 
 Sin `DATABASE_URL`, los datos se guardan en `backend/data/` como JSON (ignorado por git).
 
@@ -82,23 +87,25 @@ TEST_DATABASE_URL=postgresql://localhost/habits_test pytest
 
 | Variable | Obligatoria | Por defecto | Para qué |
 |---|---|---|---|
-| `API_TOKEN` | Sí | — | Token secreto; el frontend lo envía como `Authorization: Bearer <token>` |
+| `JWT_SECRET` | Sí | — | Clave que firma las sesiones (JWT). Larga y aleatoria; si cambia, todas las sesiones caducan |
+| `JWT_EXPIRE_DAYS` | No | `30` | Días que dura una sesión |
+| `SIGNUPS_PER_MINUTE` | No | `5` | Registros y demos nuevas por minuto e IP |
 | `DATABASE_URL` | No | — | Conexión a Postgres. Si no está, se usan ficheros JSON |
 | `DATA_DIR` | No | `data` | Carpeta de los JSON |
 | `CORS_ORIGINS` | No | `http://localhost:5500,http://127.0.0.1:5500` | Orígenes del frontend permitidos, separados por comas |
 | `APP_TIMEZONE` | No | `Europe/Madrid` | Zona horaria para saber qué día es "hoy" |
 | `RATE_LIMIT_PER_MINUTE` | No | `60` | Peticiones por minuto e IP en las rutas protegidas |
-| `AUTH_FAILURES_PER_MINUTE` | No | `10` | Tokens incorrectos por minuto e IP; al superarlo, esa IP recibe 429 durante un minuto |
+| `AUTH_FAILURES_PER_MINUTE` | No | `10` | Logins o sesiones fallidas por minuto e IP; al superarlo, esa IP recibe 429 durante un minuto |
 
-#### Generar un token fuerte
+#### Generar un secreto fuerte
 
-En producción usa un token largo y aleatorio (no `dev-token`):
+En Render, `JWT_SECRET` se genera solo (`generateValue` en `render.yaml`). Si lo defines a mano, usa uno largo y aleatorio:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Guárdalo en tu gestor de contraseñas: va en `API_TOKEN` (Render) y en ⚙️ Ajustes de la app. No lo subas al repo.
+No lo subas al repo ni lo compartas: quien lo tenga puede firmar sesiones de cualquier usuario.
 
 ### Frontend
 
@@ -108,7 +115,7 @@ Es una web estática (HTML + CSS + JS con módulos ES), sin paso de build. Con l
 python3 scripts/serve_frontend.py
 ```
 
-Es un servidor estático sin caché, para que al editar siempre veas la última versión del CSS y el JS. Abre http://127.0.0.1:5500. La primera vez te pedirá la **URL de la API** (`http://127.0.0.1:8000`) y el **token** (`dev-token`). Se guardan solo en tu navegador, nunca en el repo.
+Es un servidor estático sin caché, para que al editar siempre veas la última versión del CSS y el JS. Abre http://127.0.0.1:5500. Pulsa **Probar demo** o crea una cuenta. En local la web usa la API de `http://127.0.0.1:8000` (se puede cambiar en **Servidor**).
 
 ```text
 frontend/
@@ -119,8 +126,9 @@ frontend/
 ├── css/styles.css      # Estilos mobile-first, modo claro/oscuro
 └── js/
     ├── app.js          # Navegación por pestañas y ajustes
-    ├── api.js          # Cliente de la API (fetch + token)
-    ├── config.js       # URL de la API y token (localStorage)
+    ├── api.js          # Cliente de la API (fetch + sesión)
+    ├── auth.js         # Pantalla de entrada: demo, login y registro
+    ├── config.js       # URL de la API y sesión (localStorage)
     ├── dates.js        # Fechas en hora local
     ├── heatmap.js      # Heatmap estilo GitHub (semanas x días)
     ├── install.js      # Registro del service worker y botón "Instalar app"
@@ -147,11 +155,15 @@ python3 scripts/make_icons.py
 
 ## API
 
-Todas las rutas salvo `/health` necesitan el token.
+Todas las rutas salvo `/health` y `/auth/*` (excepto `/auth/me`) necesitan la cabecera `Authorization: Bearer <access_token>`. Cada usuario solo ve sus hábitos: los de otro devuelven 404.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
 | GET | `/health` | Comprueba que la API está viva |
+| POST | `/auth/register` | Crea una cuenta: `{"email", "password"}` (mínimo 8 caracteres) |
+| POST | `/auth/login` | Inicia sesión y devuelve `access_token` |
+| POST | `/auth/demo` | Crea un usuario demo temporal (24 h) con 6 semanas de datos |
+| GET | `/auth/me` | Usuario de la sesión actual |
 | GET | `/habits?include_archived=false` | Lista los hábitos |
 | POST | `/habits` | Crea un hábito |
 | GET | `/habits/{id}` | Devuelve un hábito |
