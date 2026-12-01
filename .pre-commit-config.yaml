@@ -1,0 +1,14 @@
+# Hooks que se ejecutan antes de cada commit.
+# Instalación (una vez):
+#   pip install pre-commit && pre-commit install
+# Ejecutarlos a mano sobre todo el repo:
+#   pre-commit run --all-files
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6 # misma versión que en backend/requirements-dev.txt
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^backend/
+      - id: ruff-format
+        files: ^backend/
