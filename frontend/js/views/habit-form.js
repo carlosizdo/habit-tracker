@@ -18,7 +18,8 @@ document.getElementById('emoji-presets').innerHTML = EMOJIS.map(
 ).join('');
 
 document.getElementById('color-swatches').innerHTML = COLORS.map(
-  (c) => `<label class="swatch" style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="Color ${c}"></label>`,
+  (c) =>
+    `<label class="swatch" style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="Color ${c}"></label>`,
 ).join('');
 
 form.addEventListener('click', (e) => {

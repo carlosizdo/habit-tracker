@@ -9,8 +9,7 @@ const section = document.getElementById('install-section');
 const button = document.getElementById('install-btn');
 const iosHint = document.getElementById('ios-install-hint');
 
-const isStandalone =
-  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 let deferredPrompt = null;
