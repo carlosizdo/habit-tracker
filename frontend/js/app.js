@@ -5,6 +5,7 @@ import { setupAccount, syncAccountSection } from './account.js';
 import { setupAuthScreen, showAuthScreen } from './auth.js';
 import { clearSession, getSession, isLocalMode, setLocalMode } from './config.js';
 import { setupInstall } from './install.js';
+import { uploadLocalData } from './sync.js';
 import { toast } from './ui.js';
 import * as habitsView from './views/habits.js';
 import * as historyView from './views/history.js';
@@ -134,9 +135,18 @@ setupAuthScreen((user) => {
     'success',
   );
   showApp();
+  if (!user.local) syncLocalData();
 });
 const signedIn = () => Boolean(getSession()) || isLocalMode();
 window.addEventListener('hashchange', () => signedIn() && render());
 
-if (signedIn()) showApp();
-else showAuthScreen();
+/** Sube lo guardado sin cuenta y, si había algo, repinta la vista con ello. */
+async function syncLocalData() {
+  if ((await uploadLocalData()) > 0 && getSession()) render();
+}
+
+if (signedIn()) {
+  showApp();
+  // Si una subida anterior falló, se reintenta al abrir la app
+  if (getSession()) syncLocalData();
+} else showAuthScreen();

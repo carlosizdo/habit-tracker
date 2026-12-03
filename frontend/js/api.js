@@ -105,6 +105,8 @@ export const api = {
   changePassword: (currentPassword, newPassword) =>
     request('POST', '/auth/password', { current_password: currentPassword, new_password: newPassword }),
   logoutAll: () => request('POST', '/auth/logout-all'),
+  /** Suma a la cuenta hábitos y checks (los del modo sin cuenta o un JSON exportado). */
+  importAccount: (data) => request('POST', '/auth/me/import', data),
   exportAccount: () => request('GET', '/auth/me/export'),
   /** Las demo no tienen contraseña: `password` puede ir vacío. */
   deleteAccount: (password) => request('DELETE', '/auth/me', password ? { password } : undefined),
