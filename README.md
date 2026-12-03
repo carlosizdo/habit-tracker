@@ -25,6 +25,7 @@ Tracker de hábitos para el móvil: marca lo que hiciste hoy y sigue tus rachas 
 - **Historial:** heatmap estilo GitHub de las últimas 26 semanas por hábito.
 - **Hábitos diarios o de X días por semana**, con emoji y color; se pueden editar, archivar y borrar.
 - **Cuentas de usuario** (email y contraseña) y **modo demo** con 6 semanas de datos de ejemplo.
+- **Sin cuenta y sin conexión:** «Usar sin cuenta» guarda todo en el dispositivo (IndexedDB) y funciona sin red. Al crear una cuenta o entrar, los datos se suben a ella.
 - **Privacidad (RGPD):** exporta todos tus datos en JSON y borra tu cuenta desde Ajustes. [Política de privacidad](frontend/privacidad.html) y [página pública para borrar la cuenta](frontend/borrar-cuenta.html).
 - **PWA:** se instala en la pantalla de inicio del móvil y abre sin conexión. Modo claro y oscuro.
 
@@ -119,6 +120,12 @@ El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con 
 
 **Borrar la cuenta pide la contraseña.** Así un token robado no basta para borrarla. Si la contraseña es incorrecta, la API responde **403 y no 401**: la sesión sigue siendo válida y el frontend no la cierra. Los fallos cuentan para el mismo límite de intentos que el login. En Postgres, `ON DELETE CASCADE` borra en cadena los hábitos y los checks.
 
+**Modo sin cuenta con las mismas reglas que la API.** Las vistas no llaman a la API sino a `store.js`, que elige en cada llamada entre la API y `local-store.js` (IndexedDB). Los dos tienen las mismas funciones, devuelven los mismos datos y validan igual (422/404). Las rachas se calculan en el navegador con [`stats.js`](frontend/js/stats.js), un port de `stats.py`, y [`stats.test.js`](tests/frontend/stats.test.js) repite uno a uno los casos de `test_stats.py`. Hasta el redondeo: `round()` de Python mira el valor decimal exacto y lleva los empates al par (6,25 → 6,2), y `Math.round` no; la versión JS se comparó con Python en 33.961 valores sin ninguna diferencia.
+
+**Subir los datos locales en una sola petición.** Al entrar, `POST /auth/me/import` recibe todo y lo guarda en una transacción; solo cuando responde se vacía el dispositivo, y si falla se reintenta al abrir la app. El servidor da **ids nuevos** a los hábitos: si respetara los del cliente, alguien podría mandar el id de un hábito ajeno y pisarlo (hay un test de ese caso).
+
+**Con cuenta, la app necesita conexión.** El modo sin cuenta funciona sin red; con cuenta, la app abre sin conexión (service worker) pero guardar necesita la API. Una cola de cambios que se sincronice al volver la red añade conflictos entre dispositivos y queda como siguiente paso.
+
 **Accesibilidad.** Lighthouse da 100 en accesibilidad, buenas prácticas y rendimiento en todas las vistas (también en modo oscuro). Se puede usar entero con teclado; los avisos se anuncian a los lectores de pantalla.
 
 ## Despliegue (gratis)
@@ -187,6 +194,7 @@ Las rutas de hábitos, checks y estadísticas necesitan `Authorization: Bearer <
 | POST | `/auth/password` | Cambia la contraseña `{"current_password", "new_password"}`, cierra las demás sesiones y devuelve un token nuevo |
 | POST | `/auth/logout-all` | Cierra la sesión en todos los dispositivos (también en este) |
 | GET | `/auth/me/export` | Todos tus datos en JSON (cuenta, hábitos también archivados y checks) |
+| POST | `/auth/me/import` | Suma a la cuenta hábitos y checks (lo del modo sin cuenta o un JSON exportado). Ids nuevos, todo o nada |
 | DELETE | `/auth/me` | Borra la cuenta y todos sus datos. Cuerpo `{"password"}` (las demo no lo necesitan); contraseña incorrecta → 403 |
 | GET | `/habits?include_archived=false` | Lista tus hábitos |
 | POST | `/habits` | Crea un hábito |
@@ -241,7 +249,8 @@ habit-tracker/
 
 - Recordatorios con notificaciones push (Web Push desde el service worker).
 - Recuperar la contraseña por email y tokens de refresco en lugar de sesiones de 30 días.
-- Importar datos desde un JSON exportado.
+- Importar desde la app un JSON exportado (la API ya lo admite con `/auth/me/import`).
+- Guardar sin conexión también con cuenta: cola de cambios que se sincronice al volver la red.
 - Reordenar hábitos arrastrando y añadir una nota opcional a cada día.
 
 ## Licencia
