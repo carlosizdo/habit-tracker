@@ -43,6 +43,12 @@ export default defineConfig({
         JWT_SECRET: 'secreto-solo-para-los-tests-e2e-de-32-bytes',
         DATA_DIR: mkdtempSync(join(tmpdir(), 'habit-tracker-e2e-')),
         CORS_ORIGINS: `http://127.0.0.1:${WEB_PORT}`,
+        // Todos los tests van desde la misma IP y en pocos segundos: con los
+        // límites de producción (5 cuentas y 60 peticiones por minuto) fallan
+        // al azar según lo rápido que vaya la máquina. Los límites en sí se
+        // prueban en backend/tests/test_ratelimit.py.
+        SIGNUPS_PER_MINUTE: '1000',
+        RATE_LIMIT_PER_MINUTE: '10000',
       },
       reuseExistingServer: false,
       timeout: 60_000,
