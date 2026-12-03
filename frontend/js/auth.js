@@ -1,7 +1,7 @@
 // Pantalla de entrada: "Probar demo", iniciar sesión y crear cuenta.
 
 import { api } from './api.js';
-import { DEFAULT_API_URL, getApiUrl, saveSession, setApiUrl } from './config.js';
+import { DEFAULT_API_URL, getApiUrl, IS_LOCAL, saveSession, setApiUrl } from './config.js';
 
 const form = document.getElementById('auth-form');
 const errorEl = document.getElementById('auth-error');
@@ -56,6 +56,8 @@ async function busy(button, busyText, task) {
 export function setupAuthScreen(callback) {
   onSignedIn = callback;
 
+  // El campo "Servidor" solo tiene sentido en desarrollo local
+  document.getElementById('server-settings').hidden = !IS_LOCAL;
   // Solo se guarda si cambia respecto a la de por defecto
   apiUrlInput.value = getApiUrl();
   apiUrlInput.addEventListener('change', () => {

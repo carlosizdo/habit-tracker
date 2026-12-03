@@ -6,7 +6,7 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "cd backend && API_TOKEN=dev-token exec .venv/bin/uvicorn app.main:create_app --factory --reload --port 8000"
+        "cd backend && JWT_SECRET=secreto-local-de-desarrollo-de-32-bytes exec .venv/bin/uvicorn app.main:create_app --factory --reload --reload-dir app --port 8000"
       ],
       "port": 8000
     },

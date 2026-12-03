@@ -192,3 +192,41 @@ def test_manage_claim_habits_unknown_email(tmp_path, monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(SystemExit):
         main(["claim-habits", "--email", "nadie@ejemplo.com"])
+
+
+def test_count_demo_users(store, make_user):
+    make_user("real@ejemplo.com")
+    make_user("demo-1@demo.invalid", is_demo=True)
+    make_user("demo-2@demo.invalid", is_demo=True)
+    assert store.count_demo_users() == 2
+
+
+def test_manage_purge_demos(tmp_path, monkeypatch, capsys):
+    from app.manage import main
+
+    store = JsonStore(tmp_path)
+    old = store.create_user(
+        User(
+            email="demo-old@demo.invalid",
+            password_hash="!",
+            is_demo=True,
+            created_at=datetime.now(UTC) - timedelta(hours=30),
+        )
+    )
+    new = store.create_user(User(email="demo-new@demo.invalid", password_hash="!", is_demo=True))
+    real = store.create_user(
+        User(
+            email="real@ejemplo.com",
+            password_hash="h",
+            created_at=datetime.now(UTC) - timedelta(days=90),
+        )
+    )
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    main(["purge-demos"])
+
+    assert "Borrados 1 usuarios demo" in capsys.readouterr().out
+    assert store.get_user(old.id) is None
+    assert store.get_user(new.id) is not None
+    assert store.get_user(real.id) is not None  # las cuentas reales nunca se borran

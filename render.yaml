@@ -9,11 +9,17 @@ services:
     region: frankfurt         # cerca de España y de la base de datos de Neon
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    # --proxy-headers: Render está detrás de un proxy; así uvicorn toma la IP real
-    # del cliente de X-Forwarded-For (la usa el límite de peticiones por IP)
-    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeploy: true
+    # Solo despliega si cambia la API: los cambios en frontend/, docs o tests
+    # no la afectan y así no se gastan minutos de build del plan gratuito
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
+      ignoredPaths:
+        - backend/tests/**
     envVars:
       - key: JWT_SECRET         # firma de las sesiones: Render genera uno aleatorio
         generateValue: true
@@ -23,3 +29,7 @@ services:
         sync: false
       - key: APP_TIMEZONE
         value: Europe/Madrid
+      # IP real del cliente para el límite de peticiones: Cloudflare (delante de
+      # *.onrender.com) la escribe en esta cabecera y no deja que el cliente la falsifique
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip

@@ -89,6 +89,15 @@ def demo(settings: Settings = Depends(get_settings), store: Store = Depends(get_
     lifetime = timedelta(hours=settings.demo_hours)
     store.delete_demo_users_created_before(datetime.now(UTC) - lifetime)
 
+    # Límite global: aunque lleguen desde muchas IPs, la base de datos
+    # gratuita no se llena de demos
+    if store.count_demo_users() >= settings.max_active_demos:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Ahora mismo hay demasiadas demos activas. Prueba más tarde o crea una cuenta.",
+            headers={"Retry-After": "3600"},
+        )
+
     user = store.create_user(
         User(
             # .invalid es un dominio reservado: nunca será un email real

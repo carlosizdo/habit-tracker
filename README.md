@@ -98,6 +98,8 @@ El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con 
 
 **Contraseñas y login de tiempo constante.** argon2id (lo que recomienda OWASP). Si el email no existe, se verifica igualmente contra un hash ficticio, y el mensaje de error es el mismo: medir el tiempo de respuesta no revela qué emails están registrados. Tras 10 intentos fallidos por minuto, la IP recibe 429 aunque luego acierte.
 
+**La IP real del cliente, sin fiarse de `X-Forwarded-For`.** El límite de peticiones va por IP, y esa cabecera la controla el cliente: en Render llega como `<lo que mande el cliente>, IP real, IP de Cloudflare, IP interna` (medido en producción). Con `uvicorn --proxy-headers` bastaba con cambiarla en cada petición para no recibir nunca un 429. Ahora la API lee `CLIENT_IP_HEADER=cf-connecting-ip`: Cloudflare, que está delante de todo `*.onrender.com`, la sobrescribe siempre con la IP real y rechaza la petición si el cliente intenta mandarla. En local y en los tests no hay proxy y se usa la IP de la conexión.
+
 **Upsert con `ON CONFLICT`.** La clave primaria `(habit_id, date)` garantiza un único check por día, y `INSERT … ON CONFLICT DO UPDATE` lo crea o lo reemplaza en una sola consulta, sin carreras entre "leer y luego escribir".
 
 **Migraciones SQL versionadas.** Ficheros `migrations/NNNN_nombre.sql` y una tabla `schema_version`. Las pendientes se aplican al arrancar **en una sola transacción** con `pg_advisory_xact_lock`: si una falla no se aplica ninguna, y dos arranques simultáneos no se pisan. La `0001` adopta las tablas que ya existían en producción sin perder datos.
@@ -110,7 +112,7 @@ El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con 
 
 **Actualización optimista.** Al marcar un hábito el cambio se ve al instante y solo se hacen 2 peticiones (guardar el check y refrescar las rachas); si falla, se deshace. Todas las peticiones tienen un timeout de 60 s con un mensaje claro, pensado para cuando Render está despertando.
 
-**Demo sin cuenta compartida.** Cada clic en «Probar demo» crea un usuario temporal propio con datos sembrados, así nadie estropea la demo de otro. Se borran solos a las 24 h y no se puede entrar en ellos con contraseña.
+**Demo sin cuenta compartida.** Cada clic en «Probar demo» crea un usuario temporal propio con datos sembrados, así nadie estropea la demo de otro. Se borran solos a las 24 h, no se puede entrar en ellos con contraseña y nunca hay más de 500 a la vez (`MAX_ACTIVE_DEMOS`), aunque lleguen desde muchas IPs.
 
 **Accesibilidad.** Lighthouse da 100 en accesibilidad, buenas prácticas y rendimiento en todas las vistas (también en modo oscuro). Se puede usar entero con teclado; los avisos se anuncian a los lectores de pantalla.
 
@@ -142,6 +144,8 @@ Cada push a `main` vuelve a desplegar la API y la web.
 | `RATE_LIMIT_PER_MINUTE` | No | `60` | Peticiones por minuto e IP en las rutas protegidas |
 | `AUTH_FAILURES_PER_MINUTE` | No | `10` | Logins o sesiones fallidas por minuto e IP; al superarlo, 429 durante un minuto |
 | `SIGNUPS_PER_MINUTE` | No | `5` | Registros y demos nuevas por minuto e IP |
+| `MAX_ACTIVE_DEMOS` | No | `500` | Usuarios demo que pueden existir a la vez; al llegar, `/auth/demo` responde 503 |
+| `CLIENT_IP_HEADER` | No | — | Cabecera con la IP real que pone un proxy de confianza (en Render: `cf-connecting-ip`). Sin ella, la IP de la conexión |
 
 </details>
 
@@ -154,6 +158,8 @@ Los hábitos creados antes de existir las cuentas no tienen dueño (nadie los ve
 cd backend
 DATABASE_URL='postgresql://…' python -m app.manage claim-habits --email tu@email.com
 ```
+
+Los usuarios demo caducados se borran solos al crear una demo; también a mano: `DATABASE_URL='postgresql://…' python -m app.manage purge-demos`.
 
 Las migraciones también se pueden aplicar a mano: `DATABASE_URL='postgresql://…' python -m app.storage.migrate`.
 

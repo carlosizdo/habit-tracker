@@ -96,6 +96,10 @@ class PostgresStore(Store):
             cur = conn.execute("DELETE FROM users WHERE is_demo AND created_at < %s", (moment,))
             return cur.rowcount
 
+    def count_demo_users(self) -> int:
+        with self.pool.connection() as conn:
+            return conn.execute("SELECT count(*) AS n FROM users WHERE is_demo").fetchone()["n"]
+
     def claim_orphan_habits(self, user_id: str) -> int:
         with self.pool.connection() as conn:
             cur = conn.execute("UPDATE habits SET user_id = %s WHERE user_id IS NULL", (user_id,))

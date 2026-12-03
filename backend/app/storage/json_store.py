@@ -112,6 +112,10 @@ class JsonStore(Store):
                 self._save_users([u for u in users if u.id not in expired])
         return len(expired)
 
+    def count_demo_users(self) -> int:
+        with self._lock:
+            return sum(1 for u in self._load_users() if u.is_demo)
+
     def claim_orphan_habits(self, user_id: str) -> int:
         with self._lock:
             habits = self._load_habits()

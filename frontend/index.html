@@ -50,7 +50,8 @@
           <button type="submit" class="btn primary block" id="auth-submit">Entrar</button>
         </form>
 
-        <details class="server-settings">
+        <!-- Solo en desarrollo local (auth.js lo muestra si IS_LOCAL) -->
+        <details class="server-settings" id="server-settings" hidden>
           <summary>Servidor</summary>
           <label class="field">
             <span>URL de la API</span>
