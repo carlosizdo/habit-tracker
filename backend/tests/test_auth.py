@@ -214,3 +214,22 @@ def test_demo_weekly_habit_has_a_streak(client):
     stats = client.get("/stats", headers=auth).json()
     weekly = [s for s in stats if s["streak_unit"] == "weeks"]
     assert weekly and weekly[0]["current_streak"] >= 3
+
+
+def test_global_limit_of_active_demos(tmp_path, store):
+    settings = Settings(jwt_secret=SECRET, data_dir=tmp_path, max_active_demos=2)
+    with TestClient(create_app(settings, store=store)) as c:
+        assert c.post("/auth/demo").status_code == 201
+        assert c.post("/auth/demo").status_code == 201
+        r = c.post("/auth/demo")
+        assert r.status_code == 503
+        assert r.headers["Retry-After"] == "3600"
+        # Crear una cuenta normal sigue funcionando
+        assert register(c, "real@ejemplo.com").status_code == 201
+        assert store.count_demo_users() == 2
+
+
+def test_max_active_demos_from_env(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", SECRET)
+    monkeypatch.setenv("MAX_ACTIVE_DEMOS", "50")
+    assert Settings.from_env().max_active_demos == 50

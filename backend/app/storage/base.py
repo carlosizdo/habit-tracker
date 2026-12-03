@@ -41,6 +41,10 @@ class Store(ABC):
         """Borra los usuarios demo antiguos (y sus datos). Devuelve cuántos."""
 
     @abstractmethod
+    def count_demo_users(self) -> int:
+        """Usuarios demo que existen ahora (para el límite global de demos)."""
+
+    @abstractmethod
     def claim_orphan_habits(self, user_id: str) -> int:
         """Asigna a este usuario los hábitos sin dueño (anteriores a los usuarios)."""
 

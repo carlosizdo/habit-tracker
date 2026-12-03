@@ -10,6 +10,8 @@
 - RATE_LIMIT_PER_MINUTE: peticiones por minuto e IP en las rutas protegidas (60).
 - AUTH_FAILURES_PER_MINUTE: logins o tokens fallidos por minuto e IP (10).
 - SIGNUPS_PER_MINUTE: registros y demos nuevas por minuto e IP (5).
+- MAX_ACTIVE_DEMOS: usuarios demo que pueden existir a la vez (500). Al
+  llegar, /auth/demo responde 503 hasta que caduquen los más antiguos.
 - CLIENT_IP_HEADER: cabecera con la IP real del cliente que pone un proxy de
   confianza. En Render: cf-connecting-ip (Cloudflare la sobrescribe siempre y
   rechaza la petición si la manda el cliente). Sin ella, la IP de la conexión.
@@ -51,6 +53,7 @@ class Settings:
     jwt_expire_days: int = 30
     demo_hours: int = 24  # los usuarios demo se borran pasado este tiempo
     client_ip_header: str | None = None
+    max_active_demos: int = 500
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -71,6 +74,7 @@ class Settings:
             auth_failures_per_minute=int(os.environ.get("AUTH_FAILURES_PER_MINUTE", "10")),
             signups_per_minute=int(os.environ.get("SIGNUPS_PER_MINUTE", "5")),
             jwt_expire_days=int(os.environ.get("JWT_EXPIRE_DAYS", "30")),
+            max_active_demos=int(os.environ.get("MAX_ACTIVE_DEMOS", "500")),
             client_ip_header=os.environ.get("CLIENT_IP_HEADER", "").strip().lower() or None,
         )
 
