@@ -31,3 +31,8 @@ node_modules/
 # Playwright
 test-results/
 playwright-report/
+
+# Claves de firma de Android: nunca en el repo (ver docs/store/checklist.md)
+*.jks
+*.keystore
+keystore.properties

@@ -201,6 +201,10 @@ npx cap open android  # abre Android Studio
   - **Compartir la racha como imagen** de 1080×1080 dibujada en un `<canvas>` en el dispositivo (`@capacitor/share` + `@capacitor/filesystem`; en la web, Web Share o descarga).
 - **Pendiente (TODO):** confirmar el `appId` (`com.carlosizdo.habitos`, no se puede cambiar una vez publicada), el Team ID de Apple y la firma; iconos propios.
 
+### Publicar en las tiendas
+
+Todo lo necesario está en [`docs/store/`](docs/store): la [checklist](docs/store/checklist.md) paso a paso (incluida la prueba cerrada de Google: 12 testers durante 14 días), los textos de las fichas en [español](docs/store/textos-es.md) e [inglés](docs/store/texts-en.md) con sus límites comprobados, las [notas para los revisores](docs/store/revisores.md), las [respuestas de privacidad](docs/store/privacidad-formularios.md) y las capturas con los tamaños de cada tienda (`npm run store:screenshots`). Los iconos y pantallas de carga salen de [`scripts/make_icons.py`](scripts/make_icons.py).
+
 ## API
 
 Las rutas de hábitos, checks y estadísticas necesitan `Authorization: Bearer <access_token>`. Documentación interactiva en `/docs`.
