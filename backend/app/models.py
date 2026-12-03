@@ -129,3 +129,21 @@ class AuthResponse(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime
     user: UserPublic
+
+
+class AccountInfo(BaseModel):
+    id: str
+    email: str
+    is_demo: bool
+    created_at: datetime
+
+
+class AccountExport(BaseModel):
+    """Respuesta de GET /auth/me/export: todos tus datos (derecho de acceso y
+    portabilidad del RGPD). Nunca incluye el hash de la contraseña."""
+
+    format_version: Literal[1] = 1
+    exported_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    user: AccountInfo
+    habits: list[HabitOut]
+    checks: list[Check]

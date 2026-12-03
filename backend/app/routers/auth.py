@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from ..config import Settings
 from ..demo import seed_demo_data
@@ -16,7 +16,17 @@ from ..deps import (
     too_many,
     unauthorized,
 )
-from ..models import AuthResponse, Credentials, DeleteAccountBody, LoginBody, User, UserPublic
+from ..models import (
+    AccountExport,
+    AccountInfo,
+    AuthResponse,
+    Credentials,
+    DeleteAccountBody,
+    HabitOut,
+    LoginBody,
+    User,
+    UserPublic,
+)
 from ..security import UNUSABLE_PASSWORD, create_access_token, hash_password, verify_password
 from ..storage import Store
 from ..storage.base import EmailAlreadyRegistered
@@ -114,6 +124,23 @@ def demo(settings: Settings = Depends(get_settings), store: Store = Depends(get_
 @router.get("/me", response_model=UserPublic)
 def me(user: User = Depends(get_current_user)):
     return UserPublic(id=user.id, email=user.email, is_demo=user.is_demo)
+
+
+@router.get("/me/export", response_model=AccountExport)
+def export_account(
+    response: Response,
+    user: User = Depends(get_current_user),
+    store: Store = Depends(get_store),
+):
+    """Todos los datos de la cuenta en JSON, incluidos los hábitos archivados."""
+    data = AccountExport(
+        user=AccountInfo(**user.model_dump(include={"id", "email", "is_demo", "created_at"})),
+        habits=[HabitOut(**h.model_dump()) for h in store.list_habits(user.id, True)],
+        checks=store.list_checks(user.id),
+    )
+    filename = f"habitos-{data.exported_at:%Y-%m-%d}.json"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return data
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

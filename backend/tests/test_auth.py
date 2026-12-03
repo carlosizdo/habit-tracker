@@ -279,3 +279,31 @@ def test_delete_demo_account_without_password(client):
 
 def test_delete_account_requires_a_session(client):
     assert client.request("DELETE", "/auth/me", json={"password": PASSWORD}).status_code == 401
+
+
+# ---------- exportar datos (RGPD) ----------
+
+
+def test_export_contains_all_my_data_and_nothing_else(client, two_users):
+    ana, bob, habit_id = two_users
+    archived = client.post("/habits", json={"name": "Viejo"}, headers=ana).json()
+    client.post(f"/habits/{archived['id']}/archive", headers=ana)
+
+    r = client.get("/auth/me/export", headers=ana)
+    assert r.status_code == 200
+    assert r.headers["content-disposition"].startswith('attachment; filename="habitos-')
+    data = r.json()
+    assert data["format_version"] == 1
+    assert data["user"]["email"] == "ana@ejemplo.com"
+    assert "password_hash" not in r.text
+    # También los archivados; ningún dato interno ni de otros usuarios
+    assert {h["name"] for h in data["habits"]} == {"De Ana", "Viejo"}
+    assert all("user_id" not in h for h in data["habits"])
+    assert data["checks"] == [{"habit_id": habit_id, "date": DAY, "done": True}]
+
+    bob_data = client.get("/auth/me/export", headers=bob).json()
+    assert bob_data["habits"] == [] and bob_data["checks"] == []
+
+
+def test_export_requires_a_session(client):
+    assert client.get("/auth/me/export").status_code == 401
