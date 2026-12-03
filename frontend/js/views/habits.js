@@ -1,6 +1,6 @@
 // Vista "Hábitos": crear, editar, archivar y borrar.
 
-import { api } from '../api.js';
+import { store } from '../store.js';
 import { errorState, escapeHtml, frequencyLabel, skeleton, toast } from '../ui.js';
 import { openHabitForm } from './habit-form.js';
 
@@ -25,7 +25,7 @@ export async function render(container, ctx, options = {}) {
 
   async function load() {
     try {
-      habits = await api.listHabits(true);
+      habits = await store.listHabits(true);
       if (signal?.aborted) return; // cambiaste de pestaña mientras cargaba
       paint();
     } catch (err) {
@@ -86,16 +86,16 @@ export async function render(container, ctx, options = {}) {
           break;
         }
         case 'archive':
-          await api.archiveHabit(habit.id);
+          await store.archiveHabit(habit.id);
           toast(`“${habit.name}” archivado`);
           break;
         case 'unarchive':
-          await api.unarchiveHabit(habit.id);
+          await store.unarchiveHabit(habit.id);
           toast(`“${habit.name}” restaurado`);
           break;
         case 'delete':
           if (!confirm(`¿Borrar “${habit.name}” y todo su historial? No se puede deshacer.`)) return;
-          await api.deleteHabit(habit.id);
+          await store.deleteHabit(habit.id);
           toast(`“${habit.name}” borrado`);
           break;
       }

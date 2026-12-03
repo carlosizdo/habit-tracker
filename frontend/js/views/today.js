@@ -1,7 +1,7 @@
 // Vista "Hoy": lista de hábitos con checkbox para el día seleccionado.
 // Con las flechas puedes ir a días pasados y marcar lo que se te olvidó.
 
-import { api } from '../api.js';
+import { store } from '../store.js';
 import * as dates from '../dates.js';
 import { errorState, escapeHtml, frequencyLabel, skeleton, streakLabel, toast } from '../ui.js';
 
@@ -50,9 +50,9 @@ export async function render(container, ctx, { signal } = {}) {
     const sunday = dates.addDays(monday, 6);
     const weekEnd = sunday < dates.today() ? sunday : dates.today();
     const [habits, checks, stats] = await Promise.all([
-      api.listHabits(),
-      api.listChecks({ start: dates.toISO(monday), end: dates.toISO(weekEnd) }),
-      api.allStats(dates.toISO(dates.today())),
+      store.listHabits(),
+      store.listChecks({ start: dates.toISO(monday), end: dates.toISO(weekEnd) }),
+      store.allStats(dates.toISO(dates.today())),
     ]);
     return { day, habits, checks, stats };
   }
@@ -163,8 +163,8 @@ export async function render(container, ctx, { signal } = {}) {
 
     try {
       // 2) Guardar el check y 3) refrescar solo las rachas: 2 peticiones en total
-      await api.setCheck(habitId, day, done);
-      const stats = await api.allStats(dates.toISO(dates.today()));
+      await store.setCheck(habitId, day, done);
+      const stats = await store.allStats(dates.toISO(dates.today()));
       if (!stale()) data.stats = stats;
     } catch (err) {
       if (!stale()) setLocalCheck(habitId, day, !done); // deshacer

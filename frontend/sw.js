@@ -7,7 +7,7 @@
 //
 // Si cambias la lista SHELL, sube VERSION para que se borre la caché vieja.
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `habitos-${VERSION}`;
 
 const SHELL = [
@@ -20,6 +20,9 @@ const SHELL = [
   'js/auth.js',
   'js/api.js',
   'js/config.js',
+  'js/local-store.js',
+  'js/stats.js',
+  'js/store.js',
   'js/dates.js',
   'js/heatmap.js',
   'js/install.js',

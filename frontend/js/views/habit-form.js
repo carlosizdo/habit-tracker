@@ -2,7 +2,7 @@
 // openHabitForm(habit?) devuelve una promesa con el hábito guardado,
 // o null si se cancela.
 
-import { api } from '../api.js';
+import { store } from '../store.js';
 
 const COLORS = ['#22c55e', '#14b8a6', '#3b82f6', '#a855f7', '#ec4899', '#ef4444', '#f97316', '#eab308'];
 const EMOJIS = ['📚', '💪', '🏃', '🧘', '💧', '🥗', '😴', '✍️', '🎸', '🧹'];
@@ -91,7 +91,7 @@ export function openHabitForm(habit = null) {
       }
       submit.disabled = true;
       try {
-        const saved = habit ? await api.updateHabit(habit.id, payload) : await api.createHabit(payload);
+        const saved = habit ? await store.updateHabit(habit.id, payload) : await store.createHabit(payload);
         finish(saved);
       } catch (err) {
         errorEl.textContent = err.message;

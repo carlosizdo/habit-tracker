@@ -29,6 +29,12 @@
         <button type="button" class="btn primary block" id="demo-btn">✨ Probar demo</button>
         <p class="muted small center">Sin registrarte: una cuenta temporal con 6 semanas de datos.</p>
 
+        <button type="button" class="btn block" id="local-btn">📱 Usar sin cuenta</button>
+        <p class="muted small center">
+          Tus datos se guardan solo en este dispositivo y funciona sin conexión. Si luego creas una cuenta, se suben a
+          ella.
+        </p>
+
         <div class="divider"><span>o con tu cuenta</span></div>
 
         <div class="segmented" role="radiogroup" aria-label="Entrar o crear cuenta">
@@ -85,7 +91,7 @@
     </header>
 
     <div class="demo-banner" id="demo-banner" hidden>
-      <span>🧪 Estás en una <strong>demo</strong>: los datos se borran en 24 h.</span>
+      <span id="banner-text"></span>
       <button type="button" class="link-btn" id="demo-signup">Crear cuenta</button>
     </div>
 
@@ -154,7 +160,7 @@
       <h2 id="settings-title">Ajustes</h2>
 
       <section class="account">
-        <p class="muted small">Sesión iniciada como</p>
+        <p class="muted small" id="account-label">Sesión iniciada como</p>
         <p class="account-email" id="account-email"></p>
         <div class="account-actions">
           <button type="button" class="btn" id="logout-btn">Cerrar sesión</button>
@@ -213,7 +219,10 @@
     <dialog id="delete-dialog" aria-labelledby="delete-title">
       <form id="delete-form" novalidate>
         <h2 id="delete-title">Borrar cuenta</h2>
-        <p>Se borrarán tu cuenta, tus hábitos y todo tu historial. <strong>No se puede deshacer.</strong></p>
+        <p>
+          <span id="delete-what">Se borrarán tu cuenta, tus hábitos y todo tu historial.</span>
+          <strong>No se puede deshacer.</strong>
+        </p>
         <p class="muted small">Si quieres guardar una copia, exporta antes tus datos desde Ajustes.</p>
 
         <label class="field" id="delete-password-field">

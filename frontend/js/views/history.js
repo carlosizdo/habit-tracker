@@ -1,7 +1,7 @@
 // Vista "Historial": por cada hábito, sus estadísticas y un heatmap
 // de las últimas semanas.
 
-import { api } from '../api.js';
+import { store } from '../store.js';
 import * as dates from '../dates.js';
 import { heatmapStart, renderHeatmap } from '../heatmap.js';
 import { errorState, escapeHtml, frequencyLabel, plural, skeleton } from '../ui.js';
@@ -20,9 +20,9 @@ export async function render(container, ctx, options = {}) {
   let habits, checks, stats;
   try {
     [habits, checks, stats] = await Promise.all([
-      api.listHabits(),
-      api.listChecks({ start: dates.toISO(heatmapStart(today, WEEKS)), end: dates.toISO(today) }),
-      api.allStats(dates.toISO(today)),
+      store.listHabits(),
+      store.listChecks({ start: dates.toISO(heatmapStart(today, WEEKS)), end: dates.toISO(today) }),
+      store.allStats(dates.toISO(today)),
     ]);
   } catch (err) {
     if (signal?.aborted) return;

@@ -3,7 +3,7 @@
 
 import { setupAccount, syncAccountSection } from './account.js';
 import { setupAuthScreen, showAuthScreen } from './auth.js';
-import { clearSession, getSession } from './config.js';
+import { clearSession, getSession, isLocalMode, setLocalMode } from './config.js';
 import { setupInstall } from './install.js';
 import { toast } from './ui.js';
 import * as habitsView from './views/habits.js';
@@ -70,15 +70,20 @@ const settingsDialog = document.getElementById('settings-dialog');
 const demoBanner = document.getElementById('demo-banner');
 
 function openSettings() {
-  document.getElementById('account-email').textContent = getSession()?.isDemo
-    ? 'Usuario demo (temporal)'
-    : (getSession()?.email ?? '');
+  document.getElementById('account-label').textContent = isLocalMode() ? 'Usando la app' : 'Sesión iniciada como';
+  document.getElementById('account-email').textContent = isLocalMode()
+    ? 'Sin cuenta (datos en este dispositivo)'
+    : getSession()?.isDemo
+      ? 'Usuario demo (temporal)'
+      : (getSession()?.email ?? '');
   syncAccountSection();
   settingsDialog.showModal();
 }
 
 function signOut({ message = '', mode } = {}) {
   clearSession();
+  // Salir del modo sin cuenta no borra los datos del dispositivo
+  setLocalMode(false);
   settingsDialog.open && settingsDialog.close();
   currentRender?.abort();
   viewEl.replaceChildren();
@@ -87,7 +92,7 @@ function signOut({ message = '', mode } = {}) {
 
 document.getElementById('open-settings').addEventListener('click', openSettings);
 document.getElementById('logout-btn').addEventListener('click', () => signOut());
-// En la demo, "Crear cuenta" cierra la demo y abre el registro
+// En la demo o sin cuenta, "Crear cuenta" sale y abre el registro
 document.getElementById('demo-signup').addEventListener('click', () => signOut({ mode: 'register' }));
 setupAccount({
   closeSettings: () => settingsDialog.open && settingsDialog.close(),
@@ -100,12 +105,18 @@ window.addEventListener('auth:expired', () => {
   }
 });
 
+const BANNERS = {
+  demo: '🧪 Estás en una <strong>demo</strong>: los datos se borran en 24 h.',
+  local: '📱 <strong>Sin cuenta</strong>: tus datos están solo en este dispositivo.',
+};
+
 function showApp() {
-  const session = getSession();
   document.body.classList.remove('signed-out');
   document.getElementById('auth-screen').hidden = true;
   viewEl.hidden = false;
-  demoBanner.hidden = !session?.isDemo;
+  const banner = isLocalMode() ? 'local' : getSession()?.isDemo ? 'demo' : null;
+  demoBanner.hidden = !banner;
+  if (banner) document.getElementById('banner-text').innerHTML = BANNERS[banner];
   render();
 }
 
@@ -114,10 +125,18 @@ function showApp() {
 setupInstall();
 setupAuthScreen((user) => {
   if (!location.hash) location.hash = 'hoy';
-  toast(user.is_demo ? '¡Bienvenido a la demo! 👋' : 'Sesión iniciada ✔', 'success');
+  toast(
+    user.local
+      ? 'Tus datos se guardan en este dispositivo 📱'
+      : user.is_demo
+        ? '¡Bienvenido a la demo! 👋'
+        : 'Sesión iniciada ✔',
+    'success',
+  );
   showApp();
 });
-window.addEventListener('hashchange', () => getSession() && render());
+const signedIn = () => Boolean(getSession()) || isLocalMode();
+window.addEventListener('hashchange', () => signedIn() && render());
 
-if (getSession()) showApp();
+if (signedIn()) showApp();
 else showAuthScreen();

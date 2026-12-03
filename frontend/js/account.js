@@ -2,7 +2,8 @@
 // «Tus datos» (exportar todos los datos y borrar la cuenta, RGPD).
 
 import { api } from './api.js';
-import { getSession, saveSession } from './config.js';
+import { getSession, isLocalMode, saveSession } from './config.js';
+import { localStore } from './local-store.js';
 import { toast } from './ui.js';
 
 const CONFIRM_WORD = 'BORRAR';
@@ -28,9 +29,12 @@ export function isConfirmed(text) {
 
 /** Ajusta Ajustes a la sesión: las demo no tienen contraseña ni otros dispositivos. */
 export function syncAccountSection() {
-  const isDemo = Boolean(getSession()?.isDemo);
-  document.getElementById('change-password-btn').hidden = isDemo;
-  document.getElementById('logout-all-btn').hidden = isDemo;
+  const local = isLocalMode();
+  const noPassword = local || Boolean(getSession()?.isDemo);
+  document.getElementById('change-password-btn').hidden = noPassword;
+  document.getElementById('logout-all-btn').hidden = noPassword;
+  document.getElementById('logout-btn').textContent = local ? 'Salir' : 'Cerrar sesión';
+  document.getElementById('delete-account-btn').textContent = local ? 'Borrar datos del dispositivo' : 'Borrar cuenta';
 }
 
 function setupChangePassword(closeSettings) {
@@ -108,7 +112,8 @@ export function setupAccount({ closeSettings, onDeleted, onLoggedOut }) {
     errorEl.textContent = message;
     errorEl.hidden = !message;
   };
-  const isDemo = () => Boolean(getSession()?.isDemo);
+  // Sin contraseña que pedir: la demo y el modo sin cuenta
+  const isDemo = () => isLocalMode() || Boolean(getSession()?.isDemo);
   const sync = () => {
     submitBtn.disabled = !isConfirmed(form.confirm.value) || (!isDemo() && !form.password.value);
   };
@@ -116,7 +121,7 @@ export function setupAccount({ closeSettings, onDeleted, onLoggedOut }) {
   exportBtn.addEventListener('click', async () => {
     exportBtn.disabled = true;
     try {
-      const data = await api.exportAccount();
+      const data = isLocalMode() ? await localStore.exportData() : await api.exportAccount();
       downloadJson(data, `habitos-${data.exported_at.slice(0, 10)}.json`);
       toast('Datos exportados ✔', 'success');
     } catch (err) {
@@ -131,6 +136,12 @@ export function setupAccount({ closeSettings, onDeleted, onLoggedOut }) {
     showError('');
     // Las demo no tienen contraseña
     passwordField.hidden = isDemo();
+    const local = isLocalMode();
+    document.getElementById('delete-title').textContent = local ? 'Borrar datos del dispositivo' : 'Borrar cuenta';
+    submitBtn.textContent = local ? 'Borrar datos' : 'Borrar cuenta';
+    document.getElementById('delete-what').textContent = local
+      ? 'Se borrarán todos los hábitos y el historial guardados en este dispositivo.'
+      : 'Se borrarán tu cuenta, tus hábitos y todo tu historial.';
     sync();
     closeSettings();
     dialog.showModal();
@@ -142,19 +153,22 @@ export function setupAccount({ closeSettings, onDeleted, onLoggedOut }) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submitBtn.disabled) return;
+    const label = submitBtn.textContent;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Borrando…';
     showError('');
     try {
-      await api.deleteAccount(isDemo() ? undefined : form.password.value);
+      const local = isLocalMode();
+      if (local) await localStore.clear();
+      else await api.deleteAccount(isDemo() ? undefined : form.password.value);
       dialog.close();
-      toast('Tu cuenta y todos tus datos se han borrado', 'success', 4000);
+      toast(local ? 'Datos del dispositivo borrados' : 'Tu cuenta y todos tus datos se han borrado', 'success', 4000);
       onDeleted();
     } catch (err) {
       showError(err.message);
       sync();
     } finally {
-      submitBtn.textContent = 'Borrar cuenta';
+      submitBtn.textContent = label;
     }
   });
 }

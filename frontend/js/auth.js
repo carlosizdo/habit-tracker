@@ -1,12 +1,13 @@
 // Pantalla de entrada: "Probar demo", iniciar sesión y crear cuenta.
 
 import { api } from './api.js';
-import { DEFAULT_API_URL, getApiUrl, IS_LOCAL, saveSession, setApiUrl } from './config.js';
+import { DEFAULT_API_URL, getApiUrl, IS_LOCAL, saveSession, setApiUrl, setLocalMode } from './config.js';
 
 const form = document.getElementById('auth-form');
 const errorEl = document.getElementById('auth-error');
 const submitBtn = document.getElementById('auth-submit');
 const demoBtn = document.getElementById('demo-btn');
+const localBtn = document.getElementById('local-btn');
 const passwordHint = document.getElementById('password-hint');
 const apiUrlInput = document.getElementById('api-url');
 
@@ -72,6 +73,13 @@ export function setupAuthScreen(callback) {
     // Render puede tardar en despertar: el texto avisa de que no está colgado
     busy(demoBtn, 'Preparando la demo… (hasta 1 min si el servidor dormía)', () => api.demo()),
   );
+
+  // Sin cuenta: no hace falta el servidor, los datos van a IndexedDB
+  localBtn.addEventListener('click', () => {
+    setLocalMode(true);
+    showError('');
+    onSignedIn({ local: true, is_demo: false });
+  });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
