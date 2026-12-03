@@ -79,6 +79,11 @@ class Store(ABC):
     def delete_habit(self, user_id: str, habit_id: str) -> bool:
         """Borra el hábito y sus checks. False si no existe o es de otro usuario."""
 
+    @abstractmethod
+    def import_data(self, habits: list[Habit], checks: list[Check]) -> None:
+        """Añade hábitos nuevos (ya con id nuevo y user_id) y sus checks, todo o
+        nada: si algo falla no queda nada a medias."""
+
     # ---------- checks ----------
 
     @abstractmethod

@@ -178,6 +178,15 @@ class JsonStore(Store):
                 self._delete_habits_where(lambda h: h.id == habit_id and h.user_id == user_id) > 0
             )
 
+    def import_data(self, habits: list[Habit], checks: list[Check]) -> None:
+        with self._lock:
+            all_habits = sorted([*self._load_habits(), *habits], key=lambda h: h.created_at)
+            all_checks = sorted([*self._load_checks(), *checks], key=lambda c: (c.date, c.habit_id))
+            # Los checks primero: si falla el segundo fichero, quedan checks de
+            # hábitos que no existen, que nadie ve (se filtran por hábito)
+            self._save_checks(all_checks)
+            self._save_habits(all_habits)
+
     # ---------- checks ----------
 
     def list_checks(

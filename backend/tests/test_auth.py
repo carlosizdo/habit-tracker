@@ -390,3 +390,95 @@ def test_tokens_without_version_still_work(client):
 
     client.post("/auth/logout-all", headers=headers)
     assert client.get("/auth/me", headers=headers).status_code == 401
+
+
+# ---------- importar datos (modo sin cuenta o JSON exportado) ----------
+
+
+def local_data(*names, checks_per_habit=2):
+    """Lo que manda el frontend desde el modo sin cuenta (ids inventados)."""
+    habits = [
+        {"id": f"local-{i}", "name": n, "created_at": "2026-11-01T10:00:00Z"}
+        for i, n in enumerate(names)
+    ]
+    checks = [
+        {"habit_id": h["id"], "date": f"2026-11-{d + 20}", "done": True}
+        for h in habits
+        for d in range(checks_per_habit)
+    ]
+    return {"habits": habits, "checks": checks}
+
+
+def test_import_adds_data_with_new_ids(client):
+    ana = bearer(register(client))
+    client.post("/habits", json={"name": "Ya estaba"}, headers=ana)
+
+    r = client.post("/auth/me/import", json=local_data("Leer", "Correr"), headers=ana)
+    assert r.status_code == 201
+    assert r.json() == {"habits": 2, "checks": 4}
+
+    habits = client.get("/habits", headers=ana).json()
+    assert {h["name"] for h in habits} == {"Ya estaba", "Leer", "Correr"}
+    leer = next(h for h in habits if h["name"] == "Leer")
+    assert not leer["id"].startswith("local-")  # id nuevo del servidor
+    assert leer["created_at"].startswith("2026-11-01")  # se conserva la fecha
+    checks = client.get("/checks", params={"habit_id": leer["id"]}, headers=ana).json()
+    assert [c["date"] for c in checks] == ["2026-11-20", "2026-11-21"]
+
+
+def test_import_cannot_overwrite_another_users_habit(client, two_users):
+    ana, bob, ana_habit = two_users
+    data = local_data("Robado")
+    data["habits"][0]["id"] = ana_habit  # Bob manda el id de un hábito de Ana
+    data["checks"] = [{"habit_id": ana_habit, "date": DAY, "done": False}]
+
+    assert client.post("/auth/me/import", json=data, headers=bob).status_code == 201
+    # El de Ana sigue igual y Bob tiene su propia copia
+    assert client.get(f"/habits/{ana_habit}", headers=ana).json()["name"] == "De Ana"
+    assert client.get("/checks", headers=ana).json()[0]["done"] is True
+    assert [h["name"] for h in client.get("/habits", headers=bob).json()] == ["Robado"]
+
+
+def test_export_then_import_round_trip(client):
+    ana = bearer(register(client, "ana@ejemplo.com"))
+    client.post("/auth/me/import", json=local_data("Leer"), headers=ana)
+    exported = client.get("/auth/me/export", headers=ana).json()
+
+    bob = bearer(register(client, "bob@ejemplo.com"))
+    assert client.post("/auth/me/import", json=exported, headers=bob).status_code == 201
+    copy = client.get("/auth/me/export", headers=bob).json()
+    assert [h["name"] for h in copy["habits"]] == ["Leer"]
+    assert [(c["date"], c["done"]) for c in copy["checks"]] == [
+        (c["date"], c["done"]) for c in exported["checks"]
+    ]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        # check de un hábito que no viene
+        lambda d: d["checks"].append({"habit_id": "otro", "date": DAY, "done": True}),
+        # dos hábitos con el mismo id
+        lambda d: d["habits"].append(dict(d["habits"][0])),
+        # el mismo día dos veces
+        lambda d: d["checks"].append(dict(d["checks"][0])),
+        # datos de hábito no válidos
+        lambda d: d["habits"][0].update(color="rojo"),
+    ],
+)
+def test_import_rejects_inconsistent_data_without_saving_anything(client, change):
+    ana = bearer(register(client))
+    data = local_data("Leer")
+    change(data)
+    assert client.post("/auth/me/import", json=data, headers=ana).status_code == 422
+    assert client.get("/habits", headers=ana).json() == []
+
+
+def test_import_has_size_limits(client):
+    ana = bearer(register(client))
+    data = local_data(*[f"H{i}" for i in range(501)], checks_per_habit=0)
+    assert client.post("/auth/me/import", json=data, headers=ana).status_code == 422
+
+
+def test_import_requires_a_session(client):
+    assert client.post("/auth/me/import", json=local_data("Leer")).status_code == 401

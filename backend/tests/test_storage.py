@@ -262,3 +262,17 @@ def test_revoke_sessions_bumps_version_and_can_change_password(store, make_user)
     assert store.get_user(bob.id).token_version == 0  # a Bob no le afecta
 
     assert store.revoke_sessions("no-existe") is None
+
+
+def test_import_data_adds_habits_and_checks(store, make_user):
+    ana = make_user("ana@ejemplo.com")
+    existing = store.save_habit(Habit(name="Ya estaba", user_id=ana.id))
+    new = [Habit(name="Leer", user_id=ana.id), Habit(name="Correr", user_id=ana.id, archived=True)]
+    checks = [Check(habit_id=new[0].id, date=DAY, done=True)]
+
+    store.import_data(new, checks)
+
+    names = {h.name for h in store.list_habits(ana.id, include_archived=True)}
+    assert names == {"Ya estaba", "Leer", "Correr"}
+    assert store.list_checks(ana.id) == checks
+    assert store.get_habit(ana.id, existing.id) == existing

@@ -213,6 +213,31 @@ class PostgresStore(Store):
         with self.pool.connection() as conn:
             return [Check(**r) for r in conn.execute(sql, params).fetchall()]
 
+    def import_data(self, habits: list[Habit], checks: list[Check]) -> None:
+        # Una transacción (la del bloque `with`): o entra todo o nada
+        with self.pool.connection() as conn, conn.cursor() as cur:
+            cur.executemany(
+                f"INSERT INTO habits ({HABIT_COLUMNS}) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                [
+                    (
+                        h.id,
+                        h.name,
+                        h.emoji,
+                        h.color,
+                        h.frequency.type,
+                        h.frequency.times_per_week,
+                        h.created_at,
+                        h.archived,
+                        h.user_id,
+                    )
+                    for h in habits
+                ],
+            )
+            cur.executemany(
+                "INSERT INTO checks (habit_id, date, done) VALUES (%s, %s, %s)",
+                [(c.habit_id, c.date, c.done) for c in checks],
+            )
+
     def set_check(self, check: Check) -> Check:
         with self.pool.connection() as conn:
             conn.execute(

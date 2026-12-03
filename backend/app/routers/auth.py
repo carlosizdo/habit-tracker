@@ -23,7 +23,10 @@ from ..models import (
     ChangePasswordBody,
     Credentials,
     DeleteAccountBody,
+    Habit,
     HabitOut,
+    ImportBody,
+    ImportResult,
     LoginBody,
     User,
     UserPublic,
@@ -182,6 +185,28 @@ def export_account(
     filename = f"habitos-{data.exported_at:%Y-%m-%d}.json"
     response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return data
+
+
+@router.post("/me/import", response_model=ImportResult, status_code=status.HTTP_201_CREATED)
+def import_account_data(
+    body: ImportBody,
+    user: User = Depends(get_current_user),
+    store: Store = Depends(get_store),
+):
+    """Añade a la cuenta los hábitos y checks recibidos (p. ej. los del modo
+    sin cuenta del móvil, o un JSON exportado). Se suman a los que ya hay.
+
+    Cada hábito recibe un id nuevo generado aquí: si se conservara el que
+    manda el cliente, podría coincidir con el de un hábito de otro usuario.
+    """
+    new_ids = {h.id: uuid4().hex for h in body.habits}
+    habits = [
+        Habit(**h.model_dump(exclude={"id"}), id=new_ids[h.id], user_id=user.id)
+        for h in body.habits
+    ]
+    checks = [c.model_copy(update={"habit_id": new_ids[c.habit_id]}) for c in body.checks]
+    store.import_data(habits, checks)
+    return ImportResult(habits=len(habits), checks=len(checks))
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

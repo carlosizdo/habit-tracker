@@ -140,6 +140,32 @@ class AuthResponse(BaseModel):
     user: UserPublic
 
 
+class ImportBody(BaseModel):
+    """Cuerpo de POST /auth/me/import: lo mismo que devuelve /auth/me/export
+    (o el modo sin cuenta del frontend). Los demás campos se ignoran."""
+
+    habits: list[HabitOut] = Field(max_length=500)
+    checks: list[Check] = Field(max_length=50_000)
+
+    @model_validator(mode="after")
+    def check_references(self) -> Self:
+        ids = [h.id for h in self.habits]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Hay hábitos con el mismo id")
+        known = set(ids)
+        if any(c.habit_id not in known for c in self.checks):
+            raise ValueError("Hay checks de hábitos que no vienen en la importación")
+        days = [(c.habit_id, c.date) for c in self.checks]
+        if len(days) != len(set(days)):
+            raise ValueError("Hay checks repetidos (mismo hábito y día)")
+        return self
+
+
+class ImportResult(BaseModel):
+    habits: int
+    checks: int
+
+
 class AccountInfo(BaseModel):
     id: str
     email: str
