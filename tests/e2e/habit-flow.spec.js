@@ -140,7 +140,7 @@ test('cambiar la contraseña cierra los otros dispositivos y "cerrar en todos" c
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText(/Contraseña cambiada/)).toBeVisible();
   await page.getByRole('link', { name: 'Hábitos' }).click();
-  await expect(page.getByRole('button', { name: 'Crear mi primer hábito' })).toBeVisible();
+  await expect(page.getByText('Aún no tienes hábitos. ¡Crea el primero!')).toBeVisible();
 
   // Portátil: su sesión ya no vale y vuelve a la entrada
   await laptop.getByRole('link', { name: 'Hábitos' }).click();
