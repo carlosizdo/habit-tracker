@@ -10,6 +10,9 @@
 - RATE_LIMIT_PER_MINUTE: peticiones por minuto e IP en las rutas protegidas (60).
 - AUTH_FAILURES_PER_MINUTE: logins o tokens fallidos por minuto e IP (10).
 - SIGNUPS_PER_MINUTE: registros y demos nuevas por minuto e IP (5).
+- CLIENT_IP_HEADER: cabecera con la IP real del cliente que pone un proxy de
+  confianza. En Render: cf-connecting-ip (Cloudflare la sobrescribe siempre y
+  rechaza la petición si la manda el cliente). Sin ella, la IP de la conexión.
 - APP_TIMEZONE: zona horaria para saber qué día es "hoy" (por defecto
   Europe/Madrid; el servidor de Render funciona en UTC).
 """
@@ -47,6 +50,7 @@ class Settings:
     signups_per_minute: int = 5
     jwt_expire_days: int = 30
     demo_hours: int = 24  # los usuarios demo se borran pasado este tiempo
+    client_ip_header: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -67,6 +71,7 @@ class Settings:
             auth_failures_per_minute=int(os.environ.get("AUTH_FAILURES_PER_MINUTE", "10")),
             signups_per_minute=int(os.environ.get("SIGNUPS_PER_MINUTE", "5")),
             jwt_expire_days=int(os.environ.get("JWT_EXPIRE_DAYS", "30")),
+            client_ip_header=os.environ.get("CLIENT_IP_HEADER", "").strip().lower() or None,
         )
 
     def today(self) -> date:

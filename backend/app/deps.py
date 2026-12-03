@@ -22,7 +22,17 @@ def get_store(request: Request) -> Store:
 
 
 def client_ip(request: Request) -> str:
-    """IP del cliente. En Render, uvicorn la toma de X-Forwarded-For (--proxy-headers)."""
+    """IP del cliente para el límite de peticiones.
+
+    No se usa X-Forwarded-For: el cliente puede escribir lo que quiera al
+    principio de esa lista (medido en Render: llega como
+    "<lo que mande el cliente>, IP real, IP de Cloudflare, IP interna").
+    Detrás de un proxy de confianza se lee CLIENT_IP_HEADER, una cabecera que
+    el proxy sobrescribe siempre; sin proxy, la IP de la conexión TCP.
+    """
+    header = request.app.state.settings.client_ip_header
+    if header and (value := request.headers.get(header, "").strip()):
+        return value
     return request.client.host if request.client else "desconocida"
 
 

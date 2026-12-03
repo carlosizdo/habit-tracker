@@ -128,3 +128,45 @@ def test_rate_limit_settings_from_env(monkeypatch):
         5,
         3,
     )
+
+
+# ---------- IP real del cliente (no se puede falsificar con X-Forwarded-For) ----------
+
+
+def demo_status_codes(client, headers_per_request):
+    return [client.post("/auth/demo", headers=h).status_code for h in headers_per_request]
+
+
+def test_spoofed_x_forwarded_for_does_not_bypass_the_limit(make_client):
+    # Sin proxy (local / tests): cuenta la IP de la conexión, no la cabecera
+    client = make_client(signups_per_minute=5)
+    codes = demo_status_codes(client, [{"X-Forwarded-For": f"1.2.3.{i}"} for i in range(7)])
+    assert codes[:5] == [201] * 5
+    assert codes[5] == 429  # la 6.ª
+    assert codes[6] == 429
+
+
+def test_behind_cloudflare_uses_cf_connecting_ip(make_client):
+    # Como en Render: X-Forwarded-For lo controla el cliente, CF-Connecting-IP no
+    client = make_client(signups_per_minute=5, client_ip_header="cf-connecting-ip")
+    same_client = [
+        {
+            "X-Forwarded-For": f"9.9.9.{i}, 62.82.0.1, 104.22.0.1, 10.0.0.1",
+            "CF-Connecting-IP": "62.82.0.1",
+        }
+        for i in range(7)
+    ]
+    codes = demo_status_codes(client, same_client)
+    assert codes[5] == 429
+
+    # Otro cliente real (otra CF-Connecting-IP) tiene su propio límite
+    other = demo_status_codes(client, [{"CF-Connecting-IP": "80.80.0.1"}])
+    assert other == [201]
+
+
+def test_client_ip_header_from_env(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", SECRET)
+    monkeypatch.setenv("CLIENT_IP_HEADER", " CF-Connecting-IP ")
+    assert Settings.from_env().client_ip_header == "cf-connecting-ip"
+    monkeypatch.delenv("CLIENT_IP_HEADER")
+    assert Settings.from_env().client_ip_header is None
