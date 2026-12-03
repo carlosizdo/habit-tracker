@@ -55,3 +55,55 @@ test('"Probar demo" muestra la app con datos en un clic', async ({ page }) => {
   await expect(page.locator('.habit-item')).toHaveCount(4);
   await expect(page.getByText(/🔥 \d+ días/).first()).toBeVisible();
 });
+
+test('crear cuenta, exportar los datos y borrar la cuenta', async ({ page }) => {
+  const email = `e2e-borrar-${Date.now()}@ejemplo.com`;
+  const password = 'contraseña-segura';
+
+  await useTestApi(page);
+  await page.locator('label', { hasText: 'Crear cuenta' }).click();
+  await page.locator('#auth-form').getByLabel('Email').fill(email);
+  await page.locator('#auth-form').getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('Aún no tienes hábitos.')).toBeVisible();
+
+  // 1. Exportar: descarga un JSON con la cuenta
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Exportar mis datos/ }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^habitos-\d{4}-\d{2}-\d{2}\.json$/);
+  const exported = JSON.parse(await (await download.createReadStream()).toArray().then(Buffer.concat));
+  expect(exported.user.email).toBe(email);
+  expect(exported.habits).toEqual([]);
+
+  // 2. Borrar: hace falta la contraseña y escribir BORRAR
+  await page.getByRole('button', { name: 'Borrar cuenta' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Borrar cuenta' });
+  const submit = dialog.getByRole('button', { name: 'Borrar cuenta' });
+  await dialog.getByLabel('Contraseña').fill('contraseña-mala');
+  await dialog.getByLabel(/Escribe BORRAR/).fill('borrar');
+  await submit.click();
+  await expect(dialog.getByText('Contraseña incorrecta')).toBeVisible();
+
+  await dialog.getByLabel('Contraseña').fill(password);
+  await submit.click();
+
+  // 3. Vuelve a la pantalla de entrada y la cuenta ya no existe
+  await expect(page.getByRole('button', { name: /Probar demo/ })).toBeVisible();
+  await page.locator('label', { hasText: 'Entrar' }).click();
+  await page.locator('#auth-form').getByLabel('Email').fill(email);
+  await page.locator('#auth-form').getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByText('Email o contraseña incorrectos')).toBeVisible();
+});
+
+test('las páginas de privacidad y de borrar la cuenta son públicas', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Privacidad' }).click();
+  await expect(page.getByRole('heading', { name: 'Política de privacidad' })).toBeVisible();
+  await page.getByRole('link', { name: 'Borrar tu cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Borrar tu cuenta de Hábitos' })).toBeVisible();
+  await page.getByRole('link', { name: /Volver a Hábitos/ }).click();
+  await expect(page.getByRole('button', { name: /Probar demo/ })).toBeVisible();
+});
