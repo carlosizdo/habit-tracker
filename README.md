@@ -195,6 +195,10 @@ npx cap open android  # abre Android Studio
 - **Dentro de la app** ([`platform.js`](frontend/js/platform.js)) no se registra el service worker (los ficheros ya están en el móvil) ni se ofrece «Instalar», y se usa siempre la API de producción: en Android la app se sirve desde `https://localhost`, que si no parecería desarrollo local.
 - **CSP:** en la app no llegan las cabeceras de Netlify, así que cada página lleva también su CSP en un `<meta>`. En la web se aplican las dos y manda la más estricta. La del `<meta>` permite scripts en línea porque Capacitor, en Android, inyecta así su puente con el código nativo.
 - **CORS:** la API acepta siempre `capacitor://localhost` (iOS) y `https://localhost` (Android).
+- **Funciones del móvil** ([`native.js`](frontend/js/native.js), [`reminders.js`](frontend/js/reminders.js)): los plugins se usan desde `window.Capacitor.Plugins`, sin bundler, y cada función tiene alternativa en la web.
+  - **Recordatorio diario por hábito** (`@capacitor/local-notifications`): lo programa el propio móvil, sin servidor ni conexión. La hora se guarda en el dispositivo, no en la cuenta. Se quita al archivar o borrar el hábito y al cerrar sesión, y pasa al id nuevo al subir los datos del modo sin cuenta (por eso `/auth/me/import` devuelve la correspondencia de ids).
+  - **Vibración** al marcar un hábito y otra distinta al completar el día (`@capacitor/haptics`; en la web, `navigator.vibrate`).
+  - **Compartir la racha como imagen** de 1080×1080 dibujada en un `<canvas>` en el dispositivo (`@capacitor/share` + `@capacitor/filesystem`; en la web, Web Share o descarga).
 - **Pendiente (TODO):** confirmar el `appId` (`com.carlosizdo.habitos`, no se puede cambiar una vez publicada), el Team ID de Apple y la firma; iconos propios.
 
 ## API
