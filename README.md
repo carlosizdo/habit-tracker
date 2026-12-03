@@ -40,6 +40,7 @@ Móvil / navegador ──► Frontend (Netlify) ──► API FastAPI (Render) �
 | Capa | Tecnología |
 |---|---|
 | Frontend | HTML, CSS y JavaScript con módulos ES, **sin framework ni paso de build**; service worker y manifest (PWA) |
+| Apps móviles | [Capacitor 9](https://capacitorjs.com): la misma carpeta `frontend/` dentro de una app de iOS y de Android |
 | Backend | Python 3.13, FastAPI, Pydantic v2, psycopg 3 con pool de conexiones |
 | Datos | PostgreSQL 17 (Neon) en producción; ficheros JSON en local y tests |
 | Seguridad | Contraseñas con argon2id, sesiones JWT, límite de peticiones por IP, CSP |
@@ -180,6 +181,21 @@ Los usuarios demo caducados se borran solos al crear una demo; también a mano: 
 Las migraciones también se pueden aplicar a mano: `DATABASE_URL='postgresql://…' python -m app.storage.migrate`.
 
 </details>
+
+## App nativa (iOS y Android)
+
+La web se empaqueta tal cual con Capacitor (`webDir: frontend`, sin reescribir nada). Los proyectos están en [`ios/`](ios) y [`android/`](android).
+
+```bash
+npm run cap:sync      # copia frontend/ a los dos proyectos (tras cada cambio en la web)
+npx cap open ios      # abre Xcode (necesita Xcode activo: sudo xcode-select -s /Applications/Xcode.app)
+npx cap open android  # abre Android Studio
+```
+
+- **Dentro de la app** ([`platform.js`](frontend/js/platform.js)) no se registra el service worker (los ficheros ya están en el móvil) ni se ofrece «Instalar», y se usa siempre la API de producción: en Android la app se sirve desde `https://localhost`, que si no parecería desarrollo local.
+- **CSP:** en la app no llegan las cabeceras de Netlify, así que cada página lleva también su CSP en un `<meta>`. En la web se aplican las dos y manda la más estricta. La del `<meta>` permite scripts en línea porque Capacitor, en Android, inyecta así su puente con el código nativo.
+- **CORS:** la API acepta siempre `capacitor://localhost` (iOS) y `https://localhost` (Android).
+- **Pendiente (TODO):** confirmar el `appId` (`com.carlosizdo.habitos`, no se puede cambiar una vez publicada), el Team ID de Apple y la firma; iconos propios.
 
 ## API
 
