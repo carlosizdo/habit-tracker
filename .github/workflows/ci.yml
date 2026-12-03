@@ -81,6 +81,11 @@ jobs:
       - name: Tests unitarios (Vitest)
         run: npm test
 
+      # Copia frontend/ a los proyectos nativos: falla si capacitor.config.json
+      # o los proyectos ios/ y android/ están mal (compilar necesita Xcode/Android Studio)
+      - name: Capacitor (cap sync)
+        run: npx cap sync
+
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
