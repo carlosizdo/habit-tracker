@@ -105,13 +105,3 @@ def demo(settings: Settings = Depends(get_settings), store: Store = Depends(get_
 @router.get("/me", response_model=UserPublic)
 def me(user: User = Depends(get_current_user)):
     return UserPublic(id=user.id, email=user.email, is_demo=user.is_demo)
-
-
-@router.get("/me/debug-ip", include_in_schema=False)
-def debug_ip(request: Request, user: User = Depends(get_current_user)):
-    """TEMPORAL: ver qué cabeceras de proxy llegan en Render. Se borra en el siguiente commit."""
-    names = ["x-forwarded-for", "true-client-ip", "cf-connecting-ip", "x-real-ip", "forwarded"]
-    return {
-        "headers": {n: request.headers.get(n) for n in names},
-        "client_host": request.client.host if request.client else None,
-    }
