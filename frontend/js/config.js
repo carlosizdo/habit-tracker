@@ -3,6 +3,7 @@
 // Se guarda en localStorage de este dispositivo:
 // - apiUrl: a qué API hablar (por defecto la de producción, o la local en desarrollo).
 // - session: el token de acceso (JWT), cuándo caduca y el usuario (email, si es demo).
+// - localMode: true si se usa la app sin cuenta (datos en IndexedDB, ver local-store.js).
 
 const KEY = 'habit-tracker:config';
 
@@ -55,6 +56,7 @@ export function getSession() {
 export function saveSession({ access_token, expires_at, user }) {
   memory = {
     ...memory,
+    localMode: undefined, // con sesión se usa la API
     session: { token: access_token, expiresAt: expires_at, email: user.email, isDemo: user.is_demo },
   };
   store(memory);
@@ -63,5 +65,15 @@ export function saveSession({ access_token, expires_at, user }) {
 export function clearSession() {
   const { session, ...rest } = memory;
   memory = rest;
+  store(memory);
+}
+
+/** ¿Se está usando la app sin cuenta? (Los datos están en el dispositivo.) */
+export function isLocalMode() {
+  return Boolean(memory.localMode) && !getSession();
+}
+
+export function setLocalMode(on) {
+  memory = { ...memory, localMode: on || undefined };
   store(memory);
 }
