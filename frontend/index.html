@@ -157,6 +157,13 @@
           </label>
         </fieldset>
 
+        <!-- Solo en la app nativa (reminders.js) -->
+        <label class="field" id="reminder-field" hidden>
+          <span>Recordatorio diario</span>
+          <input name="reminder" type="time" />
+          <small class="muted">Déjalo vacío para no recibir aviso. Se guarda en este móvil.</small>
+        </label>
+
         <p class="form-error" id="habit-form-error" role="alert" hidden></p>
 
         <div class="dialog-actions">

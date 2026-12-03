@@ -1,5 +1,6 @@
 // Vista "Hábitos": crear, editar, archivar y borrar.
 
+import { clearReminder } from '../reminders.js';
 import { store } from '../store.js';
 import { errorState, escapeHtml, frequencyLabel, skeleton, toast } from '../ui.js';
 import { openHabitForm } from './habit-form.js';
@@ -87,6 +88,7 @@ export async function render(container, ctx, options = {}) {
         }
         case 'archive':
           await store.archiveHabit(habit.id);
+          await clearReminder(habit).catch(() => {});
           toast(`“${habit.name}” archivado`);
           break;
         case 'unarchive':
@@ -96,6 +98,7 @@ export async function render(container, ctx, options = {}) {
         case 'delete':
           if (!confirm(`¿Borrar “${habit.name}” y todo su historial? No se puede deshacer.`)) return;
           await store.deleteHabit(habit.id);
+          await clearReminder(habit).catch(() => {});
           toast(`“${habit.name}” borrado`);
           break;
       }

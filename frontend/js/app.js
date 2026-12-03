@@ -5,6 +5,7 @@ import { setupAccount, syncAccountSection } from './account.js';
 import { setupAuthScreen, showAuthScreen } from './auth.js';
 import { clearSession, getSession, isLocalMode, setLocalMode } from './config.js';
 import { setupInstall } from './install.js';
+import { clearAllReminders } from './reminders.js';
 import { uploadLocalData } from './sync.js';
 import { toast } from './ui.js';
 import * as habitsView from './views/habits.js';
@@ -82,6 +83,9 @@ function openSettings() {
 }
 
 function signOut({ message = '', mode } = {}) {
+  // Los avisos eran de los hábitos de esta cuenta. Los del modo sin cuenta se
+  // quedan: sus datos siguen en el dispositivo (y se suben si crea una cuenta)
+  if (!isLocalMode()) clearAllReminders().catch(() => {});
   clearSession();
   // Salir del modo sin cuenta no borra los datos del dispositivo
   setLocalMode(false);

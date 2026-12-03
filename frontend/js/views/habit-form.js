@@ -2,7 +2,9 @@
 // openHabitForm(habit?) devuelve una promesa con el hábito guardado,
 // o null si se cancela.
 
+import { getReminder, remindersSupported, setReminder } from '../reminders.js';
 import { store } from '../store.js';
+import { toast } from '../ui.js';
 
 const COLORS = ['#22c55e', '#14b8a6', '#3b82f6', '#a855f7', '#ec4899', '#ef4444', '#f97316', '#eab308'];
 const EMOJIS = ['📚', '💪', '🏃', '🧘', '💧', '🥗', '😴', '✍️', '🎸', '🧹'];
@@ -44,6 +46,8 @@ function fill(habit) {
   form.freq.value = habit?.frequency.type ?? 'daily';
   form.times_per_week.value = String(habit?.frequency.times_per_week ?? 3);
   syncFrequency();
+  document.getElementById('reminder-field').hidden = !remindersSupported();
+  form.reminder.value = (habit && getReminder(habit.id)) ?? '';
 }
 
 function readPayload() {
@@ -92,6 +96,10 @@ export function openHabitForm(habit = null) {
       submit.disabled = true;
       try {
         const saved = habit ? await store.updateHabit(habit.id, payload) : await store.createHabit(payload);
+        if (remindersSupported()) {
+          // El hábito ya está guardado: si el aviso falla (p. ej. sin permiso), solo se avisa
+          await setReminder(saved, form.reminder.value || null).catch((err) => toast(err.message, 'error', 6000));
+        }
         finish(saved);
       } catch (err) {
         errorEl.textContent = err.message;

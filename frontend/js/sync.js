@@ -8,6 +8,7 @@
 import { api } from './api.js';
 import { getSession } from './config.js';
 import { localStore } from './local-store.js';
+import { moveReminders, remindersSupported } from './reminders.js';
 import { plural, toast } from './ui.js';
 
 let running = null;
@@ -27,6 +28,14 @@ async function upload() {
     const { habits, checks } = await localStore.exportData();
     const result = await api.importAccount({ habits, checks });
     await localStore.clear();
+    if (remindersSupported()) {
+      // Los hábitos subidos tienen otro id: sus avisos pasan al nuevo
+      // (Si falla, los datos ya están subidos: no es motivo para avisar de un error)
+      await api
+        .listHabits(true)
+        .then((habits) => moveReminders(result.ids ?? {}, Object.fromEntries(habits.map((h) => [h.id, h]))))
+        .catch(() => {});
+    }
     toast(
       `Se ${result.habits === 1 ? 'ha' : 'han'} subido a tu cuenta ${plural(result.habits, 'hábito', 'hábitos')} de este dispositivo ✔`,
       'success',
