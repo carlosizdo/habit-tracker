@@ -4,6 +4,10 @@
 //   y mostramos un botón que abre el diálogo de instalación.
 // - iPhone / Safari: no hay API de instalación; mostramos cómo hacerlo a mano.
 // - Si la app ya está instalada (modo standalone), no mostramos nada.
+// - Dentro de la app nativa (Capacitor) no hay nada que instalar ni service
+//   worker: los ficheros ya están en el móvil y se actualizan con la app.
+
+import { isNativeApp } from './platform.js';
 
 const section = document.getElementById('install-section');
 const button = document.getElementById('install-btn');
@@ -15,6 +19,8 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 let deferredPrompt = null;
 
 export function setupInstall() {
+  if (isNativeApp()) return;
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker no registrado:', err));

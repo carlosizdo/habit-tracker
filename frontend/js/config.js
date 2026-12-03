@@ -5,9 +5,13 @@
 // - session: el token de acceso (JWT), cuándo caduca y el usuario (email, si es demo).
 // - localMode: true si se usa la app sin cuenta (datos en IndexedDB, ver local-store.js).
 
+import { isNativeApp } from './platform.js';
+
 const KEY = 'habit-tracker:config';
 
-export const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+// Desarrollo local: la web servida en este ordenador. La app de Android también
+// se sirve desde https://localhost, pero no es desarrollo (ver platform.js).
+export const IS_LOCAL = !isNativeApp() && ['localhost', '127.0.0.1'].includes(location.hostname);
 
 // URL por defecto: en local, el uvicorn de desarrollo; publicada, la API de Render.
 const PRODUCTION_API_URL = 'https://habit-tracker-api-tn2e.onrender.com';

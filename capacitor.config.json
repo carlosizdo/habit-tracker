@@ -1,0 +1,11 @@
+{
+  "appId": "com.carlosizdo.habitos",
+  "appName": "Hábitos",
+  "webDir": "frontend",
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
