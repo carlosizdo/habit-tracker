@@ -165,6 +165,12 @@ def test_pct_weekly_partial():
     assert s.last_30_days_pct == pytest.approx(46.7)
 
 
+def test_pct_rounds_half_to_even_like_python():
+    # 1 de 16 días = 6,25 %: round() de Python va al par (6.2). El frontend
+    # (stats.js) lo replica; tests/frontend/stats.test.js tiene el mismo caso.
+    assert stats([days_ago(0)], created=days_ago(15)).last_30_days_pct == 6.2
+
+
 # ---------- zona horaria ----------
 
 
