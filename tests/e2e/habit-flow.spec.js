@@ -209,3 +209,28 @@ test('sin cuenta funciona sin conexión y al crear la cuenta se suben los datos'
   );
   expect(local).toBe(0); // el dispositivo quedó vacío
 });
+
+test('compartir la racha genera una imagen PNG de 1080×1080', async ({ page }) => {
+  // Sin Web Share (como un ordenador): la imagen se descarga
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { value: undefined });
+  });
+  await useTestApi(page);
+  await page.getByRole('button', { name: /Probar demo/ }).click();
+  await expect(page.locator('.habit-item')).toHaveCount(4, { timeout: 20_000 });
+  await page.getByRole('link', { name: 'Historial' }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page
+    .getByRole('button', { name: /^Compartir la racha de/ })
+    .first()
+    .click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^racha-[a-z0-9-]+\.png$/);
+
+  const png = Buffer.concat(await (await download.createReadStream()).toArray());
+  expect(png.subarray(1, 4).toString()).toBe('PNG');
+  // Ancho y alto: bytes 16-23 de la cabecera IHDR
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1080]);
+  await expect(page.getByText('Imagen descargada ✔')).toBeVisible();
+});

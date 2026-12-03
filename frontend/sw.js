@@ -7,7 +7,7 @@
 //
 // Si cambias la lista SHELL, sube VERSION para que se borre la caché vieja.
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `habitos-${VERSION}`;
 
 const SHELL = [
@@ -25,6 +25,7 @@ const SHELL = [
   'js/platform.js',
   'js/reminders.js',
   'js/stats.js',
+  'js/streak-image.js',
   'js/store.js',
   'js/sync.js',
   'js/dates.js',

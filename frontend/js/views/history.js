@@ -4,12 +4,27 @@
 import { store } from '../store.js';
 import * as dates from '../dates.js';
 import { heatmapStart, renderHeatmap } from '../heatmap.js';
-import { errorState, escapeHtml, frequencyLabel, plural, skeleton } from '../ui.js';
+import { shareImage } from '../native.js';
+import { drawStreakImage, streakShareContent } from '../streak-image.js';
+import { errorState, escapeHtml, frequencyLabel, plural, skeleton, toast } from '../ui.js';
 
 const WEEKS = 26; // ~6 meses; cabe en el ancho de un móvil
 
 function streakText(n, unit) {
   return unit === 'days' ? plural(n, 'día', 'días') : plural(n, 'semana', 'semanas');
+}
+
+async function shareStreak(button, habit, stats) {
+  button.disabled = true;
+  try {
+    const { text, filename } = streakShareContent(habit, stats);
+    const result = await shareImage(await drawStreakImage(habit, stats), { filename, title: 'Mi racha', text });
+    if (result === 'downloaded') toast('Imagen descargada ✔', 'success');
+  } catch (err) {
+    toast(`No se pudo compartir: ${err.message}`, 'error');
+  } finally {
+    button.disabled = false;
+  }
 }
 
 export async function render(container, ctx, options = {}) {
@@ -63,6 +78,11 @@ export async function render(container, ctx, options = {}) {
             <span class="habit-name">${escapeHtml(h.name)}</span>
             <span class="habit-meta">${escapeHtml(frequencyLabel(h))} · ${plural(s?.total_done ?? 0, 'vez', 'veces')} en total</span>
           </span>
+          ${
+            s?.current_streak > 0
+              ? `<button type="button" class="btn small share-btn" aria-label="Compartir la racha de ${escapeHtml(h.name)}">Compartir</button>`
+              : ''
+          }
         </header>
         <dl class="stats-grid">
           <div><dt>Racha actual</dt><dd>${s ? streakText(s.current_streak, s.streak_unit) : '—'}</dd></div>
@@ -70,6 +90,7 @@ export async function render(container, ctx, options = {}) {
           <div><dt>Últimos 7 días</dt><dd>${s ? Math.round(s.last_7_days_pct) : 0} %</dd></div>
           <div><dt>Últimos 30 días</dt><dd>${s ? Math.round(s.last_30_days_pct) : 0} %</dd></div>
         </dl>`;
+      card.querySelector('.share-btn')?.addEventListener('click', (e) => shareStreak(e.currentTarget, h, s));
       card.append(renderHeatmap({ done: doneById[h.id] ?? new Set(), weeks: WEEKS, today, label: h.name }));
       return card;
     }),
