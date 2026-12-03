@@ -96,6 +96,8 @@ class User(BaseModel):
     password_hash: str
     is_demo: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    # Se incrementa para invalidar todas las sesiones (ver security.py)
+    token_version: int = 0
 
 
 class Credentials(BaseModel):
@@ -110,6 +112,13 @@ class LoginBody(BaseModel):
 
     email: str = Field(max_length=320)
     password: str = Field(max_length=128)
+
+
+class ChangePasswordBody(BaseModel):
+    """Cuerpo de POST /auth/password."""
+
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class DeleteAccountBody(BaseModel):

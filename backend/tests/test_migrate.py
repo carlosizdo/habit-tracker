@@ -80,3 +80,19 @@ def test_existing_database_without_schema_version_is_adopted(empty_schema):
 
     # Los datos existentes sobreviven
     assert conn.execute("SELECT name FROM habits").fetchone()["name"] == "Leer"
+
+
+def test_users_created_before_0003_get_token_version_zero(empty_schema, tmp_path):
+    """Los usuarios que ya existían conservan sus sesiones (token sin versión = 0)."""
+    conn = empty_schema
+    for m in discover():
+        if m.version < 3:
+            (tmp_path / m.path.name).write_text(m.path.read_text())
+    migrate(conn, tmp_path)
+    conn.execute(
+        "INSERT INTO users (id, email, password_hash, created_at)"
+        " VALUES ('u1', 'a@b.c', 'x', now())"
+    )
+
+    migrate(conn)  # aplica la 0003
+    assert conn.execute("SELECT token_version FROM users").fetchone()["token_version"] == 0

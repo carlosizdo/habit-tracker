@@ -247,3 +247,18 @@ def test_delete_user_removes_only_their_data(store, make_user):
     assert len(store.list_checks(bob.id)) == 1
     # Borrar otra vez (o un id inventado) no falla
     assert store.delete_user(ana.id) is False
+
+
+def test_revoke_sessions_bumps_version_and_can_change_password(store, make_user):
+    ana, bob = make_user("ana@ejemplo.com"), make_user("bob@ejemplo.com")
+    assert ana.token_version == 0
+
+    assert store.revoke_sessions(ana.id) == 1
+    assert store.get_user(ana.id).password_hash == "x"  # sin contraseña nueva, no cambia
+
+    assert store.revoke_sessions(ana.id, new_password_hash="nuevo-hash") == 2
+    ana = store.get_user(ana.id)
+    assert (ana.token_version, ana.password_hash) == (2, "nuevo-hash")
+    assert store.get_user(bob.id).token_version == 0  # a Bob no le afecta
+
+    assert store.revoke_sessions("no-existe") is None

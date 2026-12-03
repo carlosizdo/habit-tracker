@@ -21,7 +21,7 @@ from .migrate import migrate
 HABIT_COLUMNS = (
     "id, name, emoji, color, frequency_type, times_per_week, created_at, archived, user_id"
 )
-USER_COLUMNS = "id, email, password_hash, is_demo, created_at"
+USER_COLUMNS = "id, email, password_hash, is_demo, created_at, token_version"
 
 
 def _row_to_habit(row: dict) -> Habit:
@@ -69,8 +69,15 @@ class PostgresStore(Store):
         try:
             with self.pool.connection() as conn:
                 conn.execute(
-                    f"INSERT INTO users ({USER_COLUMNS}) VALUES (%s, %s, %s, %s, %s)",
-                    (user.id, user.email, user.password_hash, user.is_demo, user.created_at),
+                    f"INSERT INTO users ({USER_COLUMNS}) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (
+                        user.id,
+                        user.email,
+                        user.password_hash,
+                        user.is_demo,
+                        user.created_at,
+                        user.token_version,
+                    ),
                 )
         except psycopg.errors.UniqueViolation as e:
             raise EmailAlreadyRegistered(user.email) from e
@@ -95,6 +102,17 @@ class PostgresStore(Store):
         with self.pool.connection() as conn:
             cur = conn.execute("DELETE FROM users WHERE is_demo AND created_at < %s", (moment,))
             return cur.rowcount
+
+    def revoke_sessions(self, user_id: str, new_password_hash: str | None = None) -> int | None:
+        # Una sola sentencia: el incremento es atómico aunque lleguen dos a la vez
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "UPDATE users SET token_version = token_version + 1,"
+                " password_hash = COALESCE(%s, password_hash)"
+                " WHERE id = %s RETURNING token_version",
+                (new_password_hash, user_id),
+            ).fetchone()
+        return row["token_version"] if row else None
 
     def delete_user(self, user_id: str) -> bool:
         # ON DELETE CASCADE borra sus hábitos y, en cadena, sus checks

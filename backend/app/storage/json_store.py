@@ -112,6 +112,18 @@ class JsonStore(Store):
                 self._save_users([u for u in users if u.id not in expired])
         return len(expired)
 
+    def revoke_sessions(self, user_id: str, new_password_hash: str | None = None) -> int | None:
+        with self._lock:
+            users = self._load_users()
+            user = next((u for u in users if u.id == user_id), None)
+            if user is None:
+                return None
+            user.token_version += 1
+            if new_password_hash is not None:
+                user.password_hash = new_password_hash
+            self._save_users(users)
+            return user.token_version
+
     def delete_user(self, user_id: str) -> bool:
         with self._lock:
             users = self._load_users()

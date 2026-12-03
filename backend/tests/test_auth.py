@@ -1,6 +1,6 @@
 """Registro, login, tokens y aislamiento entre usuarios (con JSON y Postgres)."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -307,3 +307,86 @@ def test_export_contains_all_my_data_and_nothing_else(client, two_users):
 
 def test_export_requires_a_session(client):
     assert client.get("/auth/me/export").status_code == 401
+
+
+# ---------- cambiar contraseña y cerrar sesión en todos los dispositivos ----------
+
+NEW_PASSWORD = "otra-contraseña-larga"
+
+
+def change_password(client, headers, current=PASSWORD, new=NEW_PASSWORD):
+    return client.post(
+        "/auth/password",
+        json={"current_password": current, "new_password": new},
+        headers=headers,
+    )
+
+
+def login(client, email="ana@ejemplo.com", password=PASSWORD):
+    return client.post("/auth/login", json={"email": email, "password": password})
+
+
+def test_change_password_revokes_other_sessions(client):
+    phone = bearer(register(client))
+    laptop = bearer(login(client))
+
+    r = change_password(client, phone)
+    assert r.status_code == 200
+    phone_new = bearer(r)
+
+    # Los tokens viejos (de este y de otros dispositivos) ya no valen; el nuevo sí
+    assert client.get("/auth/me", headers=phone).status_code == 401
+    assert client.get("/auth/me", headers=laptop).status_code == 401
+    assert client.get("/auth/me", headers=phone_new).status_code == 200
+    # Solo sirve la contraseña nueva
+    assert login(client).status_code == 401
+    assert login(client, password=NEW_PASSWORD).status_code == 200
+
+
+def test_change_password_needs_the_current_one(client):
+    headers = bearer(register(client))
+    r = change_password(client, headers, current="incorrecta")
+    assert r.status_code == 403
+    # Nada cambia y la sesión sigue viva
+    assert client.get("/auth/me", headers=headers).status_code == 200
+    assert login(client).status_code == 200
+
+
+def test_change_password_validates_the_new_one(client):
+    headers = bearer(register(client))
+    assert change_password(client, headers, new="corta").status_code == 422
+
+
+def test_demo_cannot_change_password(client):
+    demo = bearer(client.post("/auth/demo"))
+    r = change_password(client, demo, current="", new=NEW_PASSWORD)
+    assert r.status_code == 403
+    assert r.json()["detail"] == "Las cuentas demo no tienen contraseña"
+
+
+def test_logout_all_revokes_every_session(client, two_users):
+    ana, bob, _ = two_users
+    ana_laptop = bearer(login(client))
+
+    assert client.post("/auth/logout-all", headers=ana).status_code == 204
+    assert client.get("/auth/me", headers=ana).status_code == 401
+    assert client.get("/auth/me", headers=ana_laptop).status_code == 401
+    assert client.get("/auth/me", headers=bob).status_code == 200  # Bob sigue dentro
+    # Puede volver a entrar con su contraseña
+    assert client.get("/auth/me", headers=bearer(login(client))).status_code == 200
+
+
+def test_tokens_without_version_still_work(client):
+    """Los tokens emitidos antes de token_version no llevan `ver`: valen como 0."""
+    import jwt
+
+    from app.security import ALGORITHM
+
+    user_id = register(client).json()["user"]["id"]
+    exp = datetime.now(UTC) + timedelta(days=1)
+    old = jwt.encode({"sub": user_id, "exp": exp}, SECRET, algorithm=ALGORITHM)
+    headers = {"Authorization": f"Bearer {old}"}
+    assert client.get("/auth/me", headers=headers).status_code == 200
+
+    client.post("/auth/logout-all", headers=headers)
+    assert client.get("/auth/me", headers=headers).status_code == 401

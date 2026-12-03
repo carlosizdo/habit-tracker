@@ -69,10 +69,11 @@ def get_current_user(
     ip = check_auth_failures(request)
 
     token = credentials.credentials if credentials else None
-    user_id = decode_access_token(token, settings.jwt_secret) if token else None
-    user = store.get_user(user_id) if user_id else None
-    if user is None:
-        # Token ausente, mal firmado, caducado o de un usuario que ya no existe
+    claims = decode_access_token(token, settings.jwt_secret) if token else None
+    user = store.get_user(claims[0]) if claims else None
+    if user is None or claims[1] != user.token_version:
+        # Token ausente, mal firmado, caducado, de un usuario que ya no existe
+        # o revocado (cambio de contraseña / cerrar sesión en todos lados)
         request.app.state.auth_limiter.hit(ip)
         raise unauthorized()
 

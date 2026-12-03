@@ -3,8 +3,11 @@
 - argon2id es el algoritmo recomendado por OWASP para guardar contraseñas:
   lento a propósito y con sal aleatoria, así que un volcado de la base de datos
   no permite recuperar las contraseñas.
-- El JWT lleva el id del usuario (`sub`) y una caducidad (`exp`), firmados con
-  JWT_SECRET (HS256). La API no guarda sesiones: le basta con verificar la firma.
+- El JWT lleva el id del usuario (`sub`), una caducidad (`exp`) y la versión de
+  sesiones del usuario (`ver`), firmados con JWT_SECRET (HS256). La API no
+  guarda sesiones: verifica la firma y que `ver` coincida con
+  users.token_version. Al incrementarla (cambio de contraseña, "cerrar sesión
+  en todos los dispositivos") todos los tokens anteriores dejan de valer.
 """
 
 import contextlib
@@ -48,18 +51,26 @@ def _burn_verify_time(password: str) -> None:
         _hasher.verify(_DUMMY_HASH, password)
 
 
-def create_access_token(user_id: str, secret: str, expires_in: timedelta) -> tuple[str, datetime]:
+def create_access_token(
+    user_id: str, secret: str, expires_in: timedelta, version: int = 0
+) -> tuple[str, datetime]:
     expires_at = datetime.now(UTC) + expires_in
-    payload = {"sub": user_id, "exp": expires_at, "iat": datetime.now(UTC)}
+    payload = {"sub": user_id, "ver": version, "exp": expires_at, "iat": datetime.now(UTC)}
     return jwt.encode(payload, secret, algorithm=ALGORITHM), expires_at
 
 
-def decode_access_token(token: str, secret: str) -> str | None:
-    """Devuelve el id del usuario si el token es válido y no ha caducado."""
+def decode_access_token(token: str, secret: str) -> tuple[str, int] | None:
+    """(id del usuario, versión) si el token es válido y no ha caducado.
+
+    Los tokens anteriores a token_version no llevan `ver`: cuentan como 0.
+    """
     try:
         payload = jwt.decode(
             token, secret, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]}
         )
     except jwt.PyJWTError:
         return None
-    return payload["sub"]
+    version = payload.get("ver", 0)
+    if not isinstance(version, int):
+        return None
+    return payload["sub"], version

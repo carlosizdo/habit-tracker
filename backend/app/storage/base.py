@@ -41,6 +41,12 @@ class Store(ABC):
         """Borra los usuarios demo antiguos (y sus datos). Devuelve cuántos."""
 
     @abstractmethod
+    def revoke_sessions(self, user_id: str, new_password_hash: str | None = None) -> int | None:
+        """Incrementa token_version (invalida todos los tokens del usuario) y,
+        si se indica, cambia la contraseña a la vez. Devuelve la versión nueva
+        o None si el usuario no existe."""
+
+    @abstractmethod
     def delete_user(self, user_id: str) -> bool:
         """Borra el usuario, sus hábitos y sus checks. False si no existía."""
 

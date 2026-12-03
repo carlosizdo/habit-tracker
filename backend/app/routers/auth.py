@@ -20,6 +20,7 @@ from ..models import (
     AccountExport,
     AccountInfo,
     AuthResponse,
+    ChangePasswordBody,
     Credentials,
     DeleteAccountBody,
     HabitOut,
@@ -38,7 +39,10 @@ def auth_response(
     user: User, settings: Settings, expires_in: timedelta | None = None
 ) -> AuthResponse:
     token, expires_at = create_access_token(
-        user.id, settings.jwt_secret, expires_in or timedelta(days=settings.jwt_expire_days)
+        user.id,
+        settings.jwt_secret,
+        expires_in or timedelta(days=settings.jwt_expire_days),
+        version=user.token_version,
     )
     return AuthResponse(
         access_token=token,
@@ -126,6 +130,43 @@ def me(user: User = Depends(get_current_user)):
     return UserPublic(id=user.id, email=user.email, is_demo=user.is_demo)
 
 
+def require_password(request: Request, user: User, password: str) -> None:
+    """403 si la contraseña no es la de `user`. Los fallos cuentan para el
+    límite de intentos, igual que en el login. 403 y no 401: la sesión sigue
+    siendo válida y el frontend no debe cerrarla."""
+    ip = check_auth_failures(request)
+    if not verify_password(password, user.password_hash):
+        request.app.state.auth_limiter.hit(ip)
+        raise HTTPException(status_code=403, detail="Contraseña incorrecta")
+
+
+@router.post("/password", response_model=AuthResponse)
+def change_password(
+    body: ChangePasswordBody,
+    request: Request,
+    user: User = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+    store: Store = Depends(get_store),
+):
+    """Cambia la contraseña y cierra todas las demás sesiones.
+
+    Devuelve un token nuevo para que este dispositivo siga dentro.
+    """
+    if user.is_demo:
+        raise HTTPException(status_code=403, detail="Las cuentas demo no tienen contraseña")
+    require_password(request, user, body.current_password)
+    version = store.revoke_sessions(user.id, new_password_hash=hash_password(body.new_password))
+    if version is None:  # borrada mientras tanto
+        raise unauthorized()
+    return auth_response(user.model_copy(update={"token_version": version}), settings)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_all(user: User = Depends(get_current_user), store: Store = Depends(get_store)):
+    """Cierra la sesión en todos los dispositivos, también en este."""
+    store.revoke_sessions(user.id)
+
+
 @router.get("/me/export", response_model=AccountExport)
 def export_account(
     response: Response,
@@ -157,8 +198,5 @@ def delete_account(
     devuelve 403 (no 401): la sesión sigue siendo válida.
     """
     if not user.is_demo:
-        ip = check_auth_failures(request)
-        if not verify_password((body and body.password) or "", user.password_hash):
-            request.app.state.auth_limiter.hit(ip)
-            raise HTTPException(status_code=403, detail="Contraseña incorrecta")
+        require_password(request, user, (body and body.password) or "")
     store.delete_user(user.id)
