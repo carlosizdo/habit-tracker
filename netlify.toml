@@ -2,9 +2,11 @@
 [build]
   publish = "frontend"
   command = ""
-  # Sin regla "ignore": se probó a saltar las publicaciones sin cambios en
-  # frontend/, pero compara con el último commit procesado (aunque se saltara),
-  # no con el publicado, y llegó a perder un cambio de la web. Se publica siempre.
+  # Se publica desde la rama "release" (rama de producción en Netlify), no
+  # desde main: cada publicación gasta 15 de los 300 créditos mensuales del
+  # plan gratuito. Publicar: git push origin main:release
+  # Nota: el commit 95d6b06 culpó a una regla "ignore" de no publicar un
+  # cambio; la causa real fue que se agotaron los créditos del mes.
 
 [[headers]]
   for = "/*"

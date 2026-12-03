@@ -125,10 +125,14 @@ El repo ya incluye la configuración: [`render.yaml`](render.yaml) para la API y
    - `DATABASE_URL`: la cadena de Neon.
    - `CORS_ORIGINS`: la URL de tu web en Netlify (con o sin `https://`).
    - `JWT_SECRET` se genera solo. Las migraciones se aplican al arrancar.
-3. **Netlify (web).** *Add new project → Import from Git* y elige el repo (publica `frontend/`, según `netlify.toml`). En *Project configuration → Visitor access*, pon la visibilidad en **Public**.
+3. **Netlify (web).** *Add new project → Import from Git* y elige el repo (publica `frontend/`, según `netlify.toml`). En *Project configuration → Visitor access*, pon la visibilidad en **Public**, y en *Developer settings → Branches and deploy contexts* pon `release` como rama de producción.
 4. **Apunta la web a tu API.** Cambia `PRODUCTION_API_URL` en [`frontend/js/config.js`](frontend/js/config.js) y la URL de `connect-src` en la CSP de `netlify.toml` por la URL de tu servicio de Render.
 
-Cada push a `main` vuelve a desplegar la API y la web.
+Cada push a `main` vuelve a desplegar la API (si cambia `backend/`). La web se publica desde la rama `release`, no desde `main`: en el plan gratuito de Netlify cada publicación gasta 15 de los 300 créditos mensuales (unas 20 al mes) y, al agotarlos, Netlify deja de publicar hasta el mes siguiente. Para publicar la web:
+
+```bash
+git push origin main:release
+```
 
 <details>
 <summary><strong>Variables de entorno de la API</strong></summary>
