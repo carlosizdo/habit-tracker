@@ -101,6 +101,9 @@ export const api = {
   register: (email, password) => request('POST', '/auth/register', { email, password }, { auth: false }),
   login: (email, password) => request('POST', '/auth/login', { email, password }, { auth: false }),
   demo: () => request('POST', '/auth/demo', undefined, { auth: false }),
+  exportAccount: () => request('GET', '/auth/me/export'),
+  /** Las demo no tienen contraseña: `password` puede ir vacío. */
+  deleteAccount: (password) => request('DELETE', '/auth/me', password ? { password } : undefined),
 
   listHabits: (includeArchived = false) => request('GET', `/habits${query({ include_archived: includeArchived })}`),
   createHabit: (habit) => request('POST', '/habits', habit),

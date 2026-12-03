@@ -7,7 +7,7 @@
 //
 // Si cambias la lista SHELL, sube VERSION para que se borre la caché vieja.
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `habitos-${VERSION}`;
 
 const SHELL = [
@@ -16,6 +16,7 @@ const SHELL = [
   'manifest.webmanifest',
   'css/styles.css',
   'js/app.js',
+  'js/account.js',
   'js/auth.js',
   'js/api.js',
   'js/config.js',

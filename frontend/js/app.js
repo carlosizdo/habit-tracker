@@ -1,6 +1,7 @@
 // Punto de entrada: navegación por pestañas (#hoy, #historial, #habitos)
 // y diálogo de ajustes.
 
+import { setupAccount } from './account.js';
 import { setupAuthScreen, showAuthScreen } from './auth.js';
 import { clearSession, getSession } from './config.js';
 import { setupInstall } from './install.js';
@@ -87,6 +88,10 @@ document.getElementById('open-settings').addEventListener('click', openSettings)
 document.getElementById('logout-btn').addEventListener('click', () => signOut());
 // En la demo, "Crear cuenta" cierra la demo y abre el registro
 document.getElementById('demo-signup').addEventListener('click', () => signOut({ mode: 'register' }));
+setupAccount({
+  closeSettings: () => settingsDialog.open && settingsDialog.close(),
+  onDeleted: () => signOut(),
+});
 window.addEventListener('auth:expired', () => {
   if (!document.body.classList.contains('signed-out')) {
     signOut({ message: 'Tu sesión ha caducado. Vuelve a entrar.', mode: 'login' });

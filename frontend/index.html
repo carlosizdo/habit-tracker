@@ -155,7 +155,13 @@
         <button type="button" class="btn" id="logout-btn">Cerrar sesión</button>
       </section>
 
-      <section class="install" id="install-section" hidden>
+      <section class="settings-section" aria-labelledby="data-title">
+        <h3 id="data-title">Tus datos</h3>
+        <button type="button" class="btn" id="export-btn">⬇️ Exportar mis datos</button>
+        <button type="button" class="btn danger" id="delete-account-btn">Borrar cuenta</button>
+      </section>
+
+      <section class="settings-section" id="install-section" hidden>
         <h3>Instalar en el móvil</h3>
         <button type="button" class="btn" id="install-btn" hidden>📲 Instalar app</button>
         <p class="muted small" id="ios-install-hint" hidden>
@@ -167,6 +173,31 @@
       <div class="dialog-actions">
         <button type="button" class="btn" data-close autofocus>Cerrar</button>
       </div>
+    </dialog>
+
+    <!-- Borrar cuenta: pide la contraseña (salvo en la demo) y escribir BORRAR -->
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <form id="delete-form" novalidate>
+        <h2 id="delete-title">Borrar cuenta</h2>
+        <p>Se borrarán tu cuenta, tus hábitos y todo tu historial. <strong>No se puede deshacer.</strong></p>
+        <p class="muted small">Si quieres guardar una copia, exporta antes tus datos desde Ajustes.</p>
+
+        <label class="field" id="delete-password-field">
+          <span>Contraseña</span>
+          <input name="password" type="password" autocomplete="current-password" />
+        </label>
+        <label class="field">
+          <span>Escribe <strong>BORRAR</strong> para confirmar</span>
+          <input name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        </label>
+
+        <p class="form-error" id="delete-error" role="alert" hidden></p>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn" data-close>Cancelar</button>
+          <button type="submit" class="btn danger" id="delete-submit" disabled>Borrar cuenta</button>
+        </div>
+      </form>
     </dialog>
 
     <div class="toast-area" id="toasts" aria-live="polite"></div>

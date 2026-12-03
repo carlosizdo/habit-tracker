@@ -15,8 +15,8 @@ test('crear cuenta, crear un hábito, marcarlo y ver una racha de 1 día', async
   // 1. Configurar: API de pruebas y cuenta nueva
   await useTestApi(page);
   await page.locator('label', { hasText: 'Crear cuenta' }).click();
-  await page.getByLabel('Email').fill(`e2e-${Date.now()}@ejemplo.com`);
-  await page.getByLabel('Contraseña').fill('contraseña-segura');
+  await page.locator('#auth-form').getByLabel('Email').fill(`e2e-${Date.now()}@ejemplo.com`);
+  await page.locator('#auth-form').getByLabel('Contraseña').fill('contraseña-segura');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
 
   await expect(page.getByText('Aún no tienes hábitos.')).toBeVisible();

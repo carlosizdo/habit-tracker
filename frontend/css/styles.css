@@ -550,6 +550,7 @@ select {
 .inline-field select {
   width: 80px;
 }
+.field[hidden],
 .inline-field[hidden] {
   display: none;
 }
@@ -707,9 +708,9 @@ select {
   visibility: hidden;
 }
 
-/* ---------- instalar (en Ajustes) ---------- */
+/* ---------- secciones de Ajustes (tus datos, instalar) ---------- */
 
-.install {
+.settings-section {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
@@ -717,11 +718,11 @@ select {
   gap: 8px;
   justify-items: start;
 }
-.install h3 {
+.settings-section h3 {
   margin: 0;
   font-size: 0.95rem;
 }
-.install p {
+.settings-section p {
   margin: 0;
 }
 
