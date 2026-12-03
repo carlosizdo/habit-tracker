@@ -115,6 +115,8 @@ El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con 
 
 **Demo sin cuenta compartida.** Cada clic en «Probar demo» crea un usuario temporal propio con datos sembrados, así nadie estropea la demo de otro. Se borran solos a las 24 h, no se puede entrar en ellos con contraseña y nunca hay más de 500 a la vez (`MAX_ACTIVE_DEMOS`), aunque lleguen desde muchas IPs.
 
+**Revocar sesiones sin guardar sesiones.** Los JWT no se pueden "anular" uno a uno sin guardarlos. Cada usuario tiene un `token_version` y cada token lleva la versión con la que se creó (`ver`); solo vale si coinciden. Cambiar la contraseña o «cerrar sesión en todos los dispositivos» la incrementa con un `UPDATE … SET token_version = token_version + 1` atómico, y todos los tokens anteriores dejan de valer. Cuesta lo mismo que antes: `get_current_user` ya leía el usuario en cada petición. Los tokens emitidos antes de la migración 0003 no llevan `ver` y cuentan como 0, así el despliegue no echa a nadie.
+
 **Borrar la cuenta pide la contraseña.** Así un token robado no basta para borrarla. Si la contraseña es incorrecta, la API responde **403 y no 401**: la sesión sigue siendo válida y el frontend no la cierra. Los fallos cuentan para el mismo límite de intentos que el login. En Postgres, `ON DELETE CASCADE` borra en cadena los hábitos y los checks.
 
 **Accesibilidad.** Lighthouse da 100 en accesibilidad, buenas prácticas y rendimiento en todas las vistas (también en modo oscuro). Se puede usar entero con teclado; los avisos se anuncian a los lectores de pantalla.
@@ -182,6 +184,8 @@ Las rutas de hábitos, checks y estadísticas necesitan `Authorization: Bearer <
 | POST | `/auth/login` | Inicia sesión y devuelve `access_token` |
 | POST | `/auth/demo` | Crea un usuario demo temporal (24 h) con 6 semanas de datos |
 | GET | `/auth/me` | Usuario de la sesión actual |
+| POST | `/auth/password` | Cambia la contraseña `{"current_password", "new_password"}`, cierra las demás sesiones y devuelve un token nuevo |
+| POST | `/auth/logout-all` | Cierra la sesión en todos los dispositivos (también en este) |
 | GET | `/auth/me/export` | Todos tus datos en JSON (cuenta, hábitos también archivados y checks) |
 | DELETE | `/auth/me` | Borra la cuenta y todos sus datos. Cuerpo `{"password"}` (las demo no lo necesitan); contraseña incorrecta → 403 |
 | GET | `/habits?include_archived=false` | Lista tus hábitos |
