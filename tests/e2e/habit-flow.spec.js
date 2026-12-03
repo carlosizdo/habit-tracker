@@ -159,3 +159,53 @@ test('cambiar la contraseña cierra los otros dispositivos y "cerrar en todos" c
   await page.locator('#auth-submit').click();
   await expect(page.getByText('Aún no tienes hábitos.')).toBeVisible();
 });
+
+test('sin cuenta funciona sin conexión y al crear la cuenta se suben los datos', async ({ page, context }) => {
+  await useTestApi(page);
+  // El service worker tiene que haber guardado la app antes de cortar la red
+  await page.evaluate(() => navigator.serviceWorker.ready);
+
+  await page.getByRole('button', { name: /Usar sin cuenta/ }).click();
+  await expect(page.getByText(/Sin cuenta/).first()).toBeVisible();
+
+  // 1. Sin red: crear un hábito y marcarlo hoy
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Crear mi primer hábito' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nuevo hábito' });
+  await dialog.getByLabel('Nombre').fill('Leer sin red');
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('link', { name: 'Hoy' }).click();
+  const item = page.locator('.habit-item', { hasText: 'Leer sin red' });
+  await item.click();
+  await expect(item.getByText('🔥 1 día')).toBeVisible();
+
+  // 2. Recargar sin red: la app sale de la caché y los datos siguen ahí
+  await page.reload();
+  await expect(item.getByRole('checkbox')).toBeChecked();
+  await expect(item.getByText('🔥 1 día')).toBeVisible();
+
+  // 3. Con red: crear la cuenta sube los datos
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  const auth = page.locator('#auth-form');
+  await auth.getByLabel('Email').fill(`e2e-local-${Date.now()}@ejemplo.com`);
+  await auth.getByLabel('Contraseña').fill('contraseña-segura');
+  await page.locator('#auth-submit').click();
+  await expect(page.getByText('Se ha subido a tu cuenta 1 hábito de este dispositivo ✔')).toBeVisible();
+
+  // Ahora viene de la API, con su racha
+  await expect(page.locator('#demo-banner')).toBeHidden();
+  await expect(item.getByRole('checkbox')).toBeChecked();
+  await expect(item.getByText('🔥 1 día')).toBeVisible();
+  const local = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const r = indexedDB.open('habitos-local');
+        r.onsuccess = () => {
+          const q = r.result.transaction('habits').objectStore('habits').count();
+          q.onsuccess = () => resolve(q.result);
+        };
+      }),
+  );
+  expect(local).toBe(0); // el dispositivo quedó vacío
+});
