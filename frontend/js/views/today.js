@@ -3,6 +3,7 @@
 
 import { store } from '../store.js';
 import * as dates from '../dates.js';
+import { haptic } from '../native.js';
 import { errorState, escapeHtml, frequencyLabel, skeleton, streakLabel, toast } from '../ui.js';
 
 let selected = dates.today();
@@ -135,6 +136,12 @@ export async function render(container, ctx, { signal } = {}) {
     data.checks.push({ habit_id: habitId, date: day, done });
   }
 
+  /** ¿Están hechos todos los hábitos del día mostrado? */
+  function allDone() {
+    const doneIds = new Set(data.checks.filter((c) => c.done && c.date === data.day).map((c) => c.habit_id));
+    return data.habits.every((h) => doneIds.has(h.id));
+  }
+
   /** Repinta y devuelve el foco al checkbox (el repintado lo sustituye). */
   function repaint(focusHabitId) {
     const hadFocus = document.activeElement?.dataset?.habit === focusHabitId;
@@ -160,6 +167,7 @@ export async function render(container, ctx, { signal } = {}) {
     pending.add(habitId);
     setLocalCheck(habitId, day, done);
     repaint(habitId);
+    if (done) haptic(allDone() ? 'success' : 'light'); // vibración distinta al completar el día
 
     try {
       // 2) Guardar el check y 3) refrescar solo las rachas: 2 peticiones en total
