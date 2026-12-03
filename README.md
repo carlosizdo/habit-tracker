@@ -25,6 +25,7 @@ Tracker de hábitos para el móvil: marca lo que hiciste hoy y sigue tus rachas 
 - **Historial:** heatmap estilo GitHub de las últimas 26 semanas por hábito.
 - **Hábitos diarios o de X días por semana**, con emoji y color; se pueden editar, archivar y borrar.
 - **Cuentas de usuario** (email y contraseña) y **modo demo** con 6 semanas de datos de ejemplo.
+- **Privacidad (RGPD):** exporta todos tus datos en JSON y borra tu cuenta desde Ajustes. [Política de privacidad](frontend/privacidad.html) y [página pública para borrar la cuenta](frontend/borrar-cuenta.html).
 - **PWA:** se instala en la pantalla de inicio del móvil y abre sin conexión. Modo claro y oscuro.
 
 ## Stack
@@ -114,6 +115,8 @@ El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con 
 
 **Demo sin cuenta compartida.** Cada clic en «Probar demo» crea un usuario temporal propio con datos sembrados, así nadie estropea la demo de otro. Se borran solos a las 24 h, no se puede entrar en ellos con contraseña y nunca hay más de 500 a la vez (`MAX_ACTIVE_DEMOS`), aunque lleguen desde muchas IPs.
 
+**Borrar la cuenta pide la contraseña.** Así un token robado no basta para borrarla. Si la contraseña es incorrecta, la API responde **403 y no 401**: la sesión sigue siendo válida y el frontend no la cierra. Los fallos cuentan para el mismo límite de intentos que el login. En Postgres, `ON DELETE CASCADE` borra en cadena los hábitos y los checks.
+
 **Accesibilidad.** Lighthouse da 100 en accesibilidad, buenas prácticas y rendimiento en todas las vistas (también en modo oscuro). Se puede usar entero con teclado; los avisos se anuncian a los lectores de pantalla.
 
 ## Despliegue (gratis)
@@ -179,6 +182,8 @@ Las rutas de hábitos, checks y estadísticas necesitan `Authorization: Bearer <
 | POST | `/auth/login` | Inicia sesión y devuelve `access_token` |
 | POST | `/auth/demo` | Crea un usuario demo temporal (24 h) con 6 semanas de datos |
 | GET | `/auth/me` | Usuario de la sesión actual |
+| GET | `/auth/me/export` | Todos tus datos en JSON (cuenta, hábitos también archivados y checks) |
+| DELETE | `/auth/me` | Borra la cuenta y todos sus datos. Cuerpo `{"password"}` (las demo no lo necesitan); contraseña incorrecta → 403 |
 | GET | `/habits?include_archived=false` | Lista tus hábitos |
 | POST | `/habits` | Crea un hábito |
 | GET · PATCH · DELETE | `/habits/{id}` | Ver, editar (solo los campos enviados) o borrar un hábito y sus checks |
@@ -232,7 +237,7 @@ habit-tracker/
 
 - Recordatorios con notificaciones push (Web Push desde el service worker).
 - Recuperar la contraseña por email y tokens de refresco en lugar de sesiones de 30 días.
-- Exportar e importar los datos (CSV / JSON).
+- Importar datos desde un JSON exportado.
 - Reordenar hábitos arrastrando y añadir una nota opcional a cada día.
 
 ## Licencia
