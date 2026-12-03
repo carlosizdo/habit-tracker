@@ -107,3 +107,55 @@ test('las páginas de privacidad y de borrar la cuenta son públicas', async ({ 
   await page.getByRole('link', { name: /Volver a Hábitos/ }).click();
   await expect(page.getByRole('button', { name: /Probar demo/ })).toBeVisible();
 });
+
+test('cambiar la contraseña cierra los otros dispositivos y "cerrar en todos" cierra este', async ({
+  page,
+  browser,
+}) => {
+  const email = `e2e-clave-${Date.now()}@ejemplo.com`;
+  const auth = page.locator('#auth-form');
+
+  // Móvil: crea la cuenta
+  await useTestApi(page);
+  await page.locator('label', { hasText: 'Crear cuenta' }).click();
+  await auth.getByLabel('Email').fill(email);
+  await auth.getByLabel('Contraseña').fill('contraseña-vieja');
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('Aún no tienes hábitos.')).toBeVisible();
+
+  // Portátil: entra con la misma cuenta
+  const laptop = await (await browser.newContext()).newPage();
+  await useTestApi(laptop);
+  await laptop.locator('#auth-form').getByLabel('Email').fill(email);
+  await laptop.locator('#auth-form').getByLabel('Contraseña').fill('contraseña-vieja');
+  await laptop.locator('#auth-submit').click();
+  await expect(laptop.getByText('Aún no tienes hábitos.')).toBeVisible();
+
+  // Móvil: cambia la contraseña y sigue dentro
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cambiar contraseña' });
+  await dialog.getByLabel('Contraseña actual').fill('contraseña-vieja');
+  await dialog.getByLabel('Contraseña nueva').fill('contraseña-nueva');
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText(/Contraseña cambiada/)).toBeVisible();
+  await page.getByRole('link', { name: 'Hábitos' }).click();
+  await expect(page.getByRole('button', { name: 'Crear mi primer hábito' })).toBeVisible();
+
+  // Portátil: su sesión ya no vale y vuelve a la entrada
+  await laptop.getByRole('link', { name: 'Hábitos' }).click();
+  await expect(laptop.getByText('Tu sesión ha caducado. Vuelve a entrar.')).toBeVisible();
+  await laptop.context().close();
+
+  // Móvil: cerrar sesión en todos los dispositivos lo saca también a él
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page.getByRole('button', { name: 'Cerrar sesión en todos los dispositivos' }).click();
+  await expect(page.getByRole('button', { name: /Probar demo/ })).toBeVisible();
+
+  // Y entra con la contraseña nueva
+  await auth.getByLabel('Email').fill(email);
+  await auth.getByLabel('Contraseña').fill('contraseña-nueva');
+  await page.locator('#auth-submit').click();
+  await expect(page.getByText('Aún no tienes hábitos.')).toBeVisible();
+});
