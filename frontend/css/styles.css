@@ -838,6 +838,11 @@ body.signed-out {
 .account p {
   margin: 0;
 }
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .account-email {
   font-weight: 600;
   margin: 2px 0 10px !important;

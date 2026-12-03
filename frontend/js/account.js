@@ -1,7 +1,8 @@
-// Ajustes → «Tus datos»: exportar todos los datos y borrar la cuenta (RGPD).
+// Ajustes: cambiar la contraseña, cerrar sesión en todos los dispositivos y
+// «Tus datos» (exportar todos los datos y borrar la cuenta, RGPD).
 
 import { api } from './api.js';
-import { getSession } from './config.js';
+import { getSession, saveSession } from './config.js';
 import { toast } from './ui.js';
 
 const CONFIRM_WORD = 'BORRAR';
@@ -25,12 +26,77 @@ export function isConfirmed(text) {
   return text.trim().toUpperCase() === CONFIRM_WORD;
 }
 
+/** Ajusta Ajustes a la sesión: las demo no tienen contraseña ni otros dispositivos. */
+export function syncAccountSection() {
+  const isDemo = Boolean(getSession()?.isDemo);
+  document.getElementById('change-password-btn').hidden = isDemo;
+  document.getElementById('logout-all-btn').hidden = isDemo;
+}
+
+function setupChangePassword(closeSettings) {
+  const dialog = document.getElementById('password-dialog');
+  const form = document.getElementById('password-form');
+  const submitBtn = document.getElementById('password-submit');
+  const errorEl = document.getElementById('password-error');
+  const showError = (message) => {
+    errorEl.textContent = message;
+    errorEl.hidden = !message;
+  };
+
+  document.getElementById('change-password-btn').addEventListener('click', () => {
+    form.reset();
+    showError('');
+    closeSettings();
+    dialog.showModal();
+    form.current.focus();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.current.value) return showError('Escribe tu contraseña actual');
+    if (form.new.value.length < 8) return showError('La contraseña nueva debe tener al menos 8 caracteres');
+    submitBtn.disabled = true;
+    showError('');
+    try {
+      // La respuesta trae una sesión nueva: este dispositivo sigue dentro
+      saveSession(await api.changePassword(form.current.value, form.new.value));
+      dialog.close();
+      toast('Contraseña cambiada. Se ha cerrado la sesión en tus otros dispositivos.', 'success', 4000);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
+function setupLogoutAll(onLoggedOut) {
+  const button = document.getElementById('logout-all-btn');
+  button.addEventListener('click', async () => {
+    if (!confirm('¿Cerrar la sesión en todos tus dispositivos, también en este?')) return;
+    button.disabled = true;
+    try {
+      await api.logoutAll();
+      toast('Sesión cerrada en todos los dispositivos', 'success', 4000);
+      onLoggedOut();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 /**
  * @param {object} hooks
  * @param {() => void} hooks.closeSettings cierra el diálogo de ajustes
  * @param {() => void} hooks.onDeleted     vuelve a la pantalla de entrada
+ * @param {() => void} hooks.onLoggedOut   ídem, tras cerrar sesión en todos lados
  */
-export function setupAccount({ closeSettings, onDeleted }) {
+export function setupAccount({ closeSettings, onDeleted, onLoggedOut }) {
+  setupChangePassword(closeSettings);
+  setupLogoutAll(onLoggedOut);
+
   const exportBtn = document.getElementById('export-btn');
   const dialog = document.getElementById('delete-dialog');
   const form = document.getElementById('delete-form');

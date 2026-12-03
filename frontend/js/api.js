@@ -101,6 +101,10 @@ export const api = {
   register: (email, password) => request('POST', '/auth/register', { email, password }, { auth: false }),
   login: (email, password) => request('POST', '/auth/login', { email, password }, { auth: false }),
   demo: () => request('POST', '/auth/demo', undefined, { auth: false }),
+  /** Devuelve una sesión nueva: las demás quedan cerradas. */
+  changePassword: (currentPassword, newPassword) =>
+    request('POST', '/auth/password', { current_password: currentPassword, new_password: newPassword }),
+  logoutAll: () => request('POST', '/auth/logout-all'),
   exportAccount: () => request('GET', '/auth/me/export'),
   /** Las demo no tienen contraseña: `password` puede ir vacío. */
   deleteAccount: (password) => request('DELETE', '/auth/me', password ? { password } : undefined),

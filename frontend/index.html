@@ -156,7 +156,11 @@
       <section class="account">
         <p class="muted small">Sesión iniciada como</p>
         <p class="account-email" id="account-email"></p>
-        <button type="button" class="btn" id="logout-btn">Cerrar sesión</button>
+        <div class="account-actions">
+          <button type="button" class="btn" id="logout-btn">Cerrar sesión</button>
+          <button type="button" class="btn" id="change-password-btn">Cambiar contraseña</button>
+          <button type="button" class="btn" id="logout-all-btn">Cerrar sesión en todos los dispositivos</button>
+        </div>
       </section>
 
       <section class="settings-section" aria-labelledby="data-title">
@@ -178,6 +182,31 @@
       <div class="dialog-actions">
         <button type="button" class="btn" data-close autofocus>Cerrar</button>
       </div>
+    </dialog>
+
+    <!-- Cambiar contraseña: cierra la sesión en los demás dispositivos -->
+    <dialog id="password-dialog" aria-labelledby="password-title">
+      <form id="password-form" novalidate>
+        <h2 id="password-title">Cambiar contraseña</h2>
+        <p class="muted small">Se cerrará la sesión en tus otros dispositivos.</p>
+
+        <label class="field">
+          <span>Contraseña actual</span>
+          <input name="current" type="password" required autocomplete="current-password" />
+        </label>
+        <label class="field">
+          <span>Contraseña nueva</span>
+          <input name="new" type="password" required minlength="8" autocomplete="new-password" />
+          <small class="muted">Mínimo 8 caracteres.</small>
+        </label>
+
+        <p class="form-error" id="password-error" role="alert" hidden></p>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn" data-close>Cancelar</button>
+          <button type="submit" class="btn primary" id="password-submit">Guardar</button>
+        </div>
+      </form>
     </dialog>
 
     <!-- Borrar cuenta: pide la contraseña (salvo en la demo) y escribir BORRAR -->

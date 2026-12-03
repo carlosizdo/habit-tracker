@@ -1,7 +1,7 @@
 // Punto de entrada: navegación por pestañas (#hoy, #historial, #habitos)
 // y diálogo de ajustes.
 
-import { setupAccount } from './account.js';
+import { setupAccount, syncAccountSection } from './account.js';
 import { setupAuthScreen, showAuthScreen } from './auth.js';
 import { clearSession, getSession } from './config.js';
 import { setupInstall } from './install.js';
@@ -73,6 +73,7 @@ function openSettings() {
   document.getElementById('account-email').textContent = getSession()?.isDemo
     ? 'Usuario demo (temporal)'
     : (getSession()?.email ?? '');
+  syncAccountSection();
   settingsDialog.showModal();
 }
 
@@ -91,6 +92,7 @@ document.getElementById('demo-signup').addEventListener('click', () => signOut({
 setupAccount({
   closeSettings: () => settingsDialog.open && settingsDialog.close(),
   onDeleted: () => signOut(),
+  onLoggedOut: () => signOut({ mode: 'login' }),
 });
 window.addEventListener('auth:expired', () => {
   if (!document.body.classList.contains('signed-out')) {
