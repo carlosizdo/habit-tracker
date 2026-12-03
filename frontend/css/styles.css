@@ -924,3 +924,45 @@ body.signed-out {
     opacity: 1;
   }
 }
+
+/* ---------- páginas legales (privacidad, borrar cuenta) ---------- */
+
+a {
+  color: var(--link);
+}
+body.legal-page {
+  padding: 0;
+}
+.legal {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  line-height: 1.55;
+}
+.legal h1 {
+  font-size: 1.6rem;
+  margin: 8px 0 4px;
+}
+.legal h2 {
+  font-size: 1.1rem;
+  margin: 24px 0 6px;
+}
+.legal ul,
+.legal ol {
+  padding-left: 1.25rem;
+}
+.legal li + li {
+  margin-top: 6px;
+}
+/* Datos pendientes de rellenar: bien visibles para no publicarlos así */
+.todo {
+  background: #fde68a;
+  color: #713f12;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.legal-links {
+  margin: 16px 0 0;
+  text-align: center;
+}
