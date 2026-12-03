@@ -96,6 +96,11 @@ class PostgresStore(Store):
             cur = conn.execute("DELETE FROM users WHERE is_demo AND created_at < %s", (moment,))
             return cur.rowcount
 
+    def delete_user(self, user_id: str) -> bool:
+        # ON DELETE CASCADE borra sus hábitos y, en cadena, sus checks
+        with self.pool.connection() as conn:
+            return conn.execute("DELETE FROM users WHERE id = %s", (user_id,)).rowcount > 0
+
     def count_demo_users(self) -> int:
         with self.pool.connection() as conn:
             return conn.execute("SELECT count(*) AS n FROM users WHERE is_demo").fetchone()["n"]

@@ -112,6 +112,15 @@ class JsonStore(Store):
                 self._save_users([u for u in users if u.id not in expired])
         return len(expired)
 
+    def delete_user(self, user_id: str) -> bool:
+        with self._lock:
+            users = self._load_users()
+            if not any(u.id == user_id for u in users):
+                return False
+            self._delete_habits_where(lambda h: h.user_id == user_id)
+            self._save_users([u for u in users if u.id != user_id])
+        return True
+
     def count_demo_users(self) -> int:
         with self._lock:
             return sum(1 for u in self._load_users() if u.is_demo)

@@ -112,6 +112,12 @@ class LoginBody(BaseModel):
     password: str = Field(max_length=128)
 
 
+class DeleteAccountBody(BaseModel):
+    """Cuerpo de DELETE /auth/me. Las cuentas demo no tienen contraseña."""
+
+    password: str | None = Field(default=None, max_length=128)
+
+
 class UserPublic(BaseModel):
     id: str
     email: str

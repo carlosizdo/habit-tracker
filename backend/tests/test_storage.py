@@ -230,3 +230,20 @@ def test_manage_purge_demos(tmp_path, monkeypatch, capsys):
     assert store.get_user(old.id) is None
     assert store.get_user(new.id) is not None
     assert store.get_user(real.id) is not None  # las cuentas reales nunca se borran
+
+
+def test_delete_user_removes_only_their_data(store, make_user):
+    ana, bob = make_user("ana@ejemplo.com"), make_user("bob@ejemplo.com")
+    for owner in (ana, bob):
+        habit = store.save_habit(Habit(name="Leer", user_id=owner.id))
+        store.set_check(Check(habit_id=habit.id, date=date(2026, 11, 25), done=True))
+
+    assert store.delete_user(ana.id) is True
+    assert store.get_user(ana.id) is None
+    assert store.list_habits(ana.id, include_archived=True) == []
+    assert store.list_checks(ana.id) == []
+    # Bob no pierde nada
+    assert len(store.list_habits(bob.id)) == 1
+    assert len(store.list_checks(bob.id)) == 1
+    # Borrar otra vez (o un id inventado) no falla
+    assert store.delete_user(ana.id) is False

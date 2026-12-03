@@ -41,6 +41,10 @@ class Store(ABC):
         """Borra los usuarios demo antiguos (y sus datos). Devuelve cuántos."""
 
     @abstractmethod
+    def delete_user(self, user_id: str) -> bool:
+        """Borra el usuario, sus hábitos y sus checks. False si no existía."""
+
+    @abstractmethod
     def count_demo_users(self) -> int:
         """Usuarios demo que existen ahora (para el límite global de demos)."""
 

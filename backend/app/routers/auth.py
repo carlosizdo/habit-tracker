@@ -16,7 +16,7 @@ from ..deps import (
     too_many,
     unauthorized,
 )
-from ..models import AuthResponse, Credentials, LoginBody, User, UserPublic
+from ..models import AuthResponse, Credentials, DeleteAccountBody, LoginBody, User, UserPublic
 from ..security import UNUSABLE_PASSWORD, create_access_token, hash_password, verify_password
 from ..storage import Store
 from ..storage.base import EmailAlreadyRegistered
@@ -114,3 +114,24 @@ def demo(settings: Settings = Depends(get_settings), store: Store = Depends(get_
 @router.get("/me", response_model=UserPublic)
 def me(user: User = Depends(get_current_user)):
     return UserPublic(id=user.id, email=user.email, is_demo=user.is_demo)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    request: Request,
+    body: DeleteAccountBody | None = None,
+    user: User = Depends(get_current_user),
+    store: Store = Depends(get_store),
+):
+    """Borra la cuenta y todos sus datos (derecho de supresión del RGPD).
+
+    Pide la contraseña para que un token robado no baste para borrarla. Las
+    demo no tienen contraseña: se borran sin ella. Una contraseña incorrecta
+    devuelve 403 (no 401): la sesión sigue siendo válida.
+    """
+    if not user.is_demo:
+        ip = check_auth_failures(request)
+        if not verify_password((body and body.password) or "", user.password_hash):
+            request.app.state.auth_limiter.hit(ip)
+            raise HTTPException(status_code=403, detail="Contraseña incorrecta")
+    store.delete_user(user.id)

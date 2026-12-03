@@ -233,3 +233,49 @@ def test_max_active_demos_from_env(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", SECRET)
     monkeypatch.setenv("MAX_ACTIVE_DEMOS", "50")
     assert Settings.from_env().max_active_demos == 50
+
+
+# ---------- borrar cuenta (RGPD) ----------
+
+
+def delete_account(client, headers, password=PASSWORD):
+    body = None if password is None else {"password": password}
+    return client.request("DELETE", "/auth/me", json=body, headers=headers)
+
+
+def test_delete_account_with_password(client, two_users):
+    ana, bob, _ = two_users
+    assert delete_account(client, ana).status_code == 204
+    # El token de Ana deja de valer y su email queda libre
+    assert client.get("/auth/me", headers=ana).status_code == 401
+    assert register(client, "ana@ejemplo.com").status_code == 201
+    # Bob no se entera
+    assert client.get("/auth/me", headers=bob).status_code == 200
+
+
+@pytest.mark.parametrize("password", ["incorrecta", "", None])
+def test_delete_account_needs_the_right_password(client, two_users, password):
+    ana, _, habit_id = two_users
+    r = delete_account(client, ana, password)
+    # 403 y no 401: la sesión sigue siendo válida y el frontend no la cierra
+    assert r.status_code == 403
+    assert client.get(f"/habits/{habit_id}", headers=ana).status_code == 200
+
+
+def test_delete_account_wrong_passwords_are_rate_limited(tmp_path, store):
+    settings = Settings(jwt_secret=SECRET, data_dir=tmp_path, auth_failures_per_minute=2)
+    with TestClient(create_app(settings, store=store)) as client:
+        ana = bearer(register(client))
+        assert delete_account(client, ana, "mal").status_code == 403
+        assert delete_account(client, ana, "mal").status_code == 403
+        assert delete_account(client, ana).status_code == 429
+
+
+def test_delete_demo_account_without_password(client):
+    demo = bearer(client.post("/auth/demo"))
+    assert delete_account(client, demo, password=None).status_code == 204
+    assert client.get("/auth/me", headers=demo).status_code == 401
+
+
+def test_delete_account_requires_a_session(client):
+    assert client.request("DELETE", "/auth/me", json={"password": PASSWORD}).status_code == 401
