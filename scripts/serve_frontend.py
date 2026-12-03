@@ -23,6 +23,13 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class Server(ThreadingHTTPServer):
+    # La cola por defecto es de 5 conexiones: el navegador pide todos los
+    # módulos JS a la vez y, en macOS, las que no caben se cortan
+    # (ERR_CONNECTION_RESET) y la app no arranca. Hacía fallar los E2E a veces.
+    request_queue_size = 128
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=5500)
@@ -30,7 +37,7 @@ def main():
     args = parser.parse_args()
 
     handler = partial(NoCacheHandler, directory=str(FRONTEND_DIR))
-    with ThreadingHTTPServer((args.host, args.port), handler) as server:
+    with Server((args.host, args.port), handler) as server:
         print(f"Frontend en http://{args.host}:{args.port} (sin caché). Ctrl+C para parar.")
         server.serve_forever()
 
