@@ -98,6 +98,8 @@ El [CI](.github/workflows/ci.yml) ejecuta todo en cada push y pull request, con 
 
 **Contraseñas y login de tiempo constante.** argon2id (lo que recomienda OWASP). Si el email no existe, se verifica igualmente contra un hash ficticio, y el mensaje de error es el mismo: medir el tiempo de respuesta no revela qué emails están registrados. Tras 10 intentos fallidos por minuto, la IP recibe 429 aunque luego acierte.
 
+**La IP real del cliente, sin fiarse de `X-Forwarded-For`.** El límite de peticiones va por IP, y esa cabecera la controla el cliente: en Render llega como `<lo que mande el cliente>, IP real, IP de Cloudflare, IP interna` (medido en producción). Con `uvicorn --proxy-headers` bastaba con cambiarla en cada petición para no recibir nunca un 429. Ahora la API lee `CLIENT_IP_HEADER=cf-connecting-ip`: Cloudflare, que está delante de todo `*.onrender.com`, la sobrescribe siempre con la IP real y rechaza la petición si el cliente intenta mandarla. En local y en los tests no hay proxy y se usa la IP de la conexión.
+
 **Upsert con `ON CONFLICT`.** La clave primaria `(habit_id, date)` garantiza un único check por día, y `INSERT … ON CONFLICT DO UPDATE` lo crea o lo reemplaza en una sola consulta, sin carreras entre "leer y luego escribir".
 
 **Migraciones SQL versionadas.** Ficheros `migrations/NNNN_nombre.sql` y una tabla `schema_version`. Las pendientes se aplican al arrancar **en una sola transacción** con `pg_advisory_xact_lock`: si una falla no se aplica ninguna, y dos arranques simultáneos no se pisan. La `0001` adopta las tablas que ya existían en producción sin perder datos.
@@ -142,6 +144,7 @@ Cada push a `main` vuelve a desplegar la API y la web.
 | `RATE_LIMIT_PER_MINUTE` | No | `60` | Peticiones por minuto e IP en las rutas protegidas |
 | `AUTH_FAILURES_PER_MINUTE` | No | `10` | Logins o sesiones fallidas por minuto e IP; al superarlo, 429 durante un minuto |
 | `SIGNUPS_PER_MINUTE` | No | `5` | Registros y demos nuevas por minuto e IP |
+| `CLIENT_IP_HEADER` | No | — | Cabecera con la IP real que pone un proxy de confianza (en Render: `cf-connecting-ip`). Sin ella, la IP de la conexión |
 
 </details>
 
