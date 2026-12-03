@@ -415,7 +415,8 @@ def test_import_adds_data_with_new_ids(client):
 
     r = client.post("/auth/me/import", json=local_data("Leer", "Correr"), headers=ana)
     assert r.status_code == 201
-    assert r.json() == {"habits": 2, "checks": 4}
+    body = r.json()
+    assert (body["habits"], body["checks"]) == (2, 4)
 
     habits = client.get("/habits", headers=ana).json()
     assert {h["name"] for h in habits} == {"Ya estaba", "Leer", "Correr"}
@@ -424,6 +425,9 @@ def test_import_adds_data_with_new_ids(client):
     assert leer["created_at"].startswith("2026-11-01")  # se conserva la fecha
     checks = client.get("/checks", params={"habit_id": leer["id"]}, headers=ana).json()
     assert [c["date"] for c in checks] == ["2026-11-20", "2026-11-21"]
+    # Devuelve la correspondencia de ids (para mover los recordatorios del móvil)
+    assert body["ids"]["local-0"] == leer["id"]
+    assert set(body["ids"]) == {"local-0", "local-1"}
 
 
 def test_import_cannot_overwrite_another_users_habit(client, two_users):

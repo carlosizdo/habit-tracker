@@ -164,6 +164,8 @@ class ImportBody(BaseModel):
 class ImportResult(BaseModel):
     habits: int
     checks: int
+    # id que mandó el cliente -> id nuevo (p. ej. para mover sus recordatorios)
+    ids: dict[str, str]
 
 
 class AccountInfo(BaseModel):

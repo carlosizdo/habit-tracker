@@ -206,7 +206,7 @@ def import_account_data(
     ]
     checks = [c.model_copy(update={"habit_id": new_ids[c.habit_id]}) for c in body.checks]
     store.import_data(habits, checks)
-    return ImportResult(habits=len(habits), checks=len(checks))
+    return ImportResult(habits=len(habits), checks=len(checks), ids=new_ids)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
