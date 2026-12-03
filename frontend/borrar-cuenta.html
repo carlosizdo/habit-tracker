@@ -3,6 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!--
+      CSP para la app nativa (Capacitor), donde no llegan las cabeceras de Netlify.
+      En la web se aplican las dos políticas a la vez, así que manda la más estricta
+      (la de netlify.toml). 'unsafe-inline' en script-src hace falta solo en Android:
+      Capacitor mete su puente con el código nativo como <script> en línea.
+      http://127.0.0.1:* permite el desarrollo y los tests E2E con la API local.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://habit-tracker-api-tn2e.onrender.com http://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
     <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
     <title>Borrar tu cuenta · Hábitos</title>

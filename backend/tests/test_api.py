@@ -196,3 +196,26 @@ def test_cors_preflight_allows_frontend(tmp_path):
     )
     assert r.status_code == 200
     assert r.headers["access-control-allow-origin"] == "https://habits.example.app"
+
+
+@pytest.mark.parametrize("origin", ["capacitor://localhost", "https://localhost"])
+def test_cors_allows_the_native_app(tmp_path, origin):
+    """La app de iOS (capacitor://) y la de Android (https://localhost)."""
+    settings = Settings(
+        jwt_secret=SECRET, data_dir=tmp_path, cors_origins=["https://habits.example.app"]
+    )
+    r = TestClient(create_app(settings)).options(
+        "/auth/login",
+        headers={"Origin": origin, "Access-Control-Request-Method": "POST"},
+    )
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == origin
+
+
+def test_cors_rejects_other_origins(tmp_path):
+    settings = Settings(jwt_secret=SECRET, data_dir=tmp_path, cors_origins=[])
+    r = TestClient(create_app(settings)).options(
+        "/auth/login",
+        headers={"Origin": "https://otra-web.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert "access-control-allow-origin" not in r.headers

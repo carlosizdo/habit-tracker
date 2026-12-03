@@ -27,6 +27,12 @@ from zoneinfo import ZoneInfo
 
 DEFAULT_CORS = "http://localhost:5500,http://127.0.0.1:5500"
 
+# Orígenes de la app nativa (Capacitor sirve la web desde el propio móvil).
+# Se permiten siempre, además de CORS_ORIGINS. No abre nada a otras webs: la
+# API no usa cookies (el token va en la cabecera Authorization), así que una
+# página en https://localhost no puede actuar con la sesión de nadie.
+NATIVE_APP_ORIGINS = ("capacitor://localhost", "https://localhost")
+
 
 def normalize_origin(origin: str) -> str:
     """El navegador envía el origen como `https://dominio` (sin barra final).
