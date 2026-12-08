@@ -67,5 +67,5 @@ Primera versión: hábitos diarios y semanales, rachas, historial, recordatorios
 | Precio | Gratis, sin compras dentro de la app ni anuncios |
 | URL de privacidad | https://habitrackercarlos.netlify.app/privacidad.html |
 | URL para borrar la cuenta (Google Play) | https://habitrackercarlos.netlify.app/borrar-cuenta.html |
-| URL de soporte | **TODO** (puede ser la de privacidad o un email de contacto) |
-| Email de contacto | **TODO** |
+| URL de soporte | https://habitrackercarlos.netlify.app/privacidad.html (tiene el email de contacto) |
+| Email de contacto | carlosizdo27@gmail.com |

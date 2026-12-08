@@ -67,5 +67,5 @@ First release: daily and weekly habits, streaks, history, reminders, streak shar
 | Price | Free, no in-app purchases, no ads |
 | Privacy policy URL | https://habitrackercarlos.netlify.app/privacidad.html (Spanish; **TODO** English version if the app is published outside Spain) |
 | Account deletion URL (Google Play) | https://habitrackercarlos.netlify.app/borrar-cuenta.html |
-| Support URL | **TODO** |
-| Contact email | **TODO** |
+| Support URL | https://habitrackercarlos.netlify.app/privacidad.html (includes the contact email) |
+| Contact email | carlosizdo27@gmail.com |

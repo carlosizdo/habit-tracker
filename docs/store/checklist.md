@@ -7,7 +7,7 @@ dinero o tus datos y no se puede automatizar desde el repo.
 
 - [ ] **(tú)** Decidir el nombre comercial (propuesta: «Hábitos: rachas diarias»; ver [textos-es.md](textos-es.md)).
 - [ ] **(tú)** Confirmar el identificador `com.carlosizdo.habitos`. **No se puede cambiar** una vez publicada la app. Si cambia: `capacitor.config.json`, `android/app/build.gradle` (`namespace` y `applicationId`), la carpeta `android/app/src/main/java/com/carlosizdo/habitos/` y `PRODUCT_BUNDLE_IDENTIFIER` en Xcode.
-- [ ] **(tú)** Rellenar los TODO de `frontend/privacidad.html` y `frontend/borrar-cuenta.html` (responsable y email de contacto).
+- [x] Rellenar el responsable y el email de contacto en `frontend/privacidad.html` y `frontend/borrar-cuenta.html`. Si publicas como empresa o autónomo, pon el nombre completo o la razón social.
 - [ ] Publicar la web con esas páginas: `git push origin main:release`. Las tiendas comprueban que las URLs de privacidad y de borrado de cuenta funcionan. (Netlify publica desde la rama `release`; el plan gratuito permite unas 20 publicaciones al mes.)
 - [ ] **(tú)** Crear la cuenta de prueba para los revisores y apuntarla **solo** en las consolas ([revisores.md](revisores.md)).
 
