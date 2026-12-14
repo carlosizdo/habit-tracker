@@ -14,19 +14,19 @@
     "store:screenshots": "node scripts/store-screenshots.mjs"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.0.0",
-    "@playwright/test": "1.65.1",
-    "fake-indexeddb": "^6.2.8",
-    "jsdom": "31.0.1",
-    "prettier": "3.10.1",
+    "@capacitor/cli": "9.1.1",
+    "@playwright/test": "1.66.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "31.2.0",
+    "prettier": "3.10.2",
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@capacitor/android": "9.0.0",
-    "@capacitor/core": "9.0.0",
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1",
     "@capacitor/filesystem": "9.0.0",
     "@capacitor/haptics": "9.0.0",
-    "@capacitor/ios": "9.0.0",
+    "@capacitor/ios": "9.1.1",
     "@capacitor/local-notifications": "9.0.0",
     "@capacitor/share": "9.0.2"
   }
